@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Conway's Game of Life</title>
+  <title>Conway's Game of Life — 3D Sphere</title>
   <style>
     * {
       margin: 0;
@@ -19,12 +19,42 @@
       justify-content: center;
       min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    #canvasContainer {
+      position: relative;
+      width: 800px;
+      height: 600px;
+      border: 1px solid #333;
+      background-color: #0d0d0d;
     }
 
     canvas {
-      border: 1px solid #333;
-      background-color: #0d0d0d;
       display: block;
+    }
+
+    #threeCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+
+    #threeCanvas.active {
+      display: block;
+    }
+
+    #gameCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #gameCanvas.hidden {
+      display: none;
     }
 
     .controls {
@@ -62,6 +92,20 @@
       cursor: not-allowed;
     }
 
+    .mode-btn {
+      background-color: #3a2a3a;
+      border-color: #646;
+    }
+
+    .mode-btn:hover {
+      background-color: #4a3a4a;
+    }
+
+    .mode-btn.active {
+      background-color: #5a4a5a;
+      border-color: #868;
+    }
+
     select {
       padding: 8px 12px;
       font-size: 14px;
@@ -95,34 +139,12 @@
       font-size: 12px;
       text-align: center;
     }
-  
-    /* Oscilloscope Mode Styles */
-    .oscilloscope-controls {
-      display: none;
-      margin-top: 16px;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: 900px;
-    }
 
-    .oscilloscope-controls.active {
-      display: flex;
-    }
-
-    .game-controls.hidden {
-      display: none;
-    }
-
-    .mode-toggle {
-      background-color: #3a2a2a;
-      border-color: #664;
-      margin-bottom: 8px;
-    }
-
-    .mode-toggle:hover {
-      background-color: #4a3a3a;
+    .sphere-hint {
+      margin-top: 4px;
+      color: #666;
+      font-size: 11px;
+      text-align: center;
     }
 
     input[type="range"] {
@@ -152,26 +174,6 @@
       font-size: 12px;
     }
 
-    .freeze-btn {
-      background-color: #2a3a2a;
-      border-color: #464;
-    }
-
-    .freeze-btn:hover {
-      background-color: #3a4a3a;
-    }
-
-    .trace-toggle {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: #888;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-
-    /* Zoom and Pan Controls */
     .zoom-controls {
       display: flex;
       gap: 8px;
@@ -198,18 +200,20 @@
       margin-top: 4px;
       text-align: center;
     }
-
   </style>
 </head>
 <body>
-  <canvas id="gameCanvas" width="800" height="600"></canvas>
-  <button id="modeToggle" class="mode-toggle">Oscilloscope Mode</button>
-  <div class="controls game-controls" id="gameControls">
+  <div id="canvasContainer">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <canvas id="threeCanvas" width="800" height="600"></canvas>
+  </div>
+
+  <div class="controls" id="mainControls">
     <button id="playBtn">Play</button>
     <button id="pauseBtn" disabled>Pause</button>
     <button id="stepBtn">Step</button>
     <button id="resetBtn">Reset</button>
-        <div class="zoom-controls">
+    <div class="zoom-controls">
       <button id="zoomOut" class="zoom-btn" title="Zoom Out (-)">−</button>
       <span class="scale-indicator" id="scaleIndicator">100%</span>
       <button id="zoomIn" class="zoom-btn" title="Zoom In (+)">+</button>
@@ -224,44 +228,23 @@
       <option value="normal" selected>Normal</option>
       <option value="fast">Fast</option>
     </select>
-  </div>
-
-  <div class="oscilloscope-controls" id="oscilloscopeControls">
-    <div class="control-group">
-      <label for="freqA">Freq A:</label>
-      <input type="number" id="freqA" value="3" min="1" max="10">
-    </div>
-    <div class="control-group">
-      <label for="freqB">Freq B:</label>
-      <input type="number" id="freqB" value="4" min="1" max="10">
-    </div>
-    <div class="control-group">
-      <label for="phaseShift">Phase:</label>
-      <input type="range" id="phaseShift" value="0" min="0" max="360">
-      <span id="phaseValue" style="color:#888;font-size:12px;min-width:30px;">0°</span>
-    </div>
-    <div class="control-group">
-      <label for="oscSpeed">Speed:</label>
-      <input type="range" id="oscSpeed" value="50" min="1" max="100">
-    </div>
-    <label class="trace-toggle">
-      <input type="checkbox" id="traceToggle" checked>
-      Trace
-    </label>
-    <button id="freezeBtn" class="freeze-btn">Freeze &amp; Convert</button>
+    <button id="sphereBtn" class="mode-btn">3D Sphere</button>
   </div>
 
   <div class="pattern-info" id="patternInfo"></div>
+  <div class="sphere-hint" id="sphereHint" style="display:none;">Drag to rotate sphere • Scroll to zoom</div>
 
+  <script src="three.min.js"></script>
+  <script src="OrbitControls.js"></script>
   <script>
+
     // ============================================================
-    // GameEngine Module — Handles grid state and Conway's rules
+    // GameEngine Module
     // ============================================================
     class GameEngine {
       constructor({ cols, rows }) {
-        // Virtual grid is always at maximum resolution (for 1px cell size)
-        this.VIRTUAL_COLS = 800;
-        this.VIRTUAL_ROWS = 600;
+        this.VIRTUAL_COLS = cols || 800;
+        this.VIRTUAL_ROWS = rows || 600;
         this.cols = this.VIRTUAL_COLS;
         this.rows = this.VIRTUAL_ROWS;
         this.grid = Array.from({ length: this.VIRTUAL_ROWS }, () => Array(this.VIRTUAL_COLS).fill(0));
@@ -307,38 +290,21 @@
       getGrid() {
         return this.grid;
       }
-
-      seedBlinker(cx, cy) {
-        this.setCell(cx - 1, cy, 1);
-        this.setCell(cx, cy, 1);
-        this.setCell(cx + 1, cy, 1);
-      }
     }
 
     // ============================================================
-    // CanvasRenderer Module — Handles Canvas drawing with Zoom/Pan
+    // CanvasRenderer Module — 2D
     // ============================================================
     class CanvasRenderer {
       constructor({ canvas, engine, cellSize }) {
         this.canvas = canvas;
         this.engine = engine;
         this.ctx = canvas.getContext('2d');
-        // Zoom and Pan state
-        this.zoomLevels = [10, 5, 2, 1]; // cell sizes: 10px (max zoom), 5px, 2px, 1px
-        this.zoomLevel = 0; // Start at max zoom (10px)
+        this.zoomLevels = [10, 5, 2, 1];
+        this.zoomLevel = 0;
         this.cellSize = this.zoomLevels[this.zoomLevel];
-        this.offsetX = 0;
-        this.offsetY = 0;
-        // Center viewport on virtual grid initially
         this.offsetX = Math.floor((engine.VIRTUAL_COLS - this.canvas.width / this.cellSize) / 2);
         this.offsetY = Math.floor((engine.VIRTUAL_ROWS - this.canvas.height / this.cellSize) / 2);
-      }
-
-      setZoom(level) {
-        if (level >= 0 && level < this.zoomLevels.length) {
-          this.zoomLevel = level;
-          this.cellSize = this.zoomLevels[level];
-        }
       }
 
       zoomIn() {
@@ -363,24 +329,19 @@
       resetView() {
         this.zoomLevel = 0;
         this.cellSize = this.zoomLevels[0];
-        // Center viewport on virtual grid
         this.offsetX = Math.floor((this.engine.VIRTUAL_COLS - this.canvas.width / this.cellSize) / 2);
         this.offsetY = Math.floor((this.engine.VIRTUAL_ROWS - this.canvas.height / this.cellSize) / 2);
       }
 
       drawGrid() {
-        // Skip grid lines at small zoom levels
         if (this.cellSize < 3) return;
-
         const width = this.canvas.width;
         const height = this.canvas.height;
         const cs = this.cellSize;
         this.ctx.strokeStyle = '#333';
         this.ctx.lineWidth = 1;
-
         const startX = -(this.offsetX * cs) % cs;
         const startY = -(this.offsetY * cs) % cs;
-
         for (let x = startX; x <= width; x += cs) {
           this.ctx.beginPath();
           this.ctx.moveTo(x + 0.5, 0);
@@ -399,15 +360,12 @@
         const grid = this.engine.getGrid();
         const cs = this.cellSize;
         this.ctx.fillStyle = '#00ff88';
-
         const visibleCols = Math.ceil(this.canvas.width / cs);
         const visibleRows = Math.ceil(this.canvas.height / cs);
-
         const startCol = this.offsetX;
         const startRow = this.offsetY;
         const endCol = Math.min(startCol + visibleCols, grid[0].length);
         const endRow = Math.min(startRow + visibleRows, grid.length);
-
         for (let y = startRow; y < endRow; y++) {
           for (let x = startCol; x < endCol; x++) {
             if (grid[y][x] === 1) {
@@ -435,11 +393,300 @@
     }
 
     // ============================================================
-    // PatternLibrary Module — Grouped by type
+    // SphereLife3D Module
+    // ============================================================
+    class SphereLife3D {
+      constructor(container, engine) {
+        this.container = container;
+        this.engine = engine;
+        this.SPHERE_COLS = 200;
+        this.SPHERE_ROWS = 100;
+        this.isRunning = false;
+        this.animationId = null;
+        this.lastFrameTime = 0;
+        this.speedInterval = 100;
+
+        this.renderer3D = new THREE.WebGLRenderer({
+          canvas: document.getElementById('threeCanvas'),
+          antialias: true,
+          alpha: true
+        });
+        this.renderer3D.setSize(800, 600);
+        this.renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer3D.setClearColor(0x0d0d0d, 1);
+
+        this.scene = new THREE.Scene();
+
+        this.camera = new THREE.PerspectiveCamera(45, 800 / 600, 0.1, 1000);
+        this.camera.position.set(0, 0, 3.5);
+
+        this.controls = new OrbitControls(this.camera, this.renderer3D.domElement);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.05;
+        this.controls.rotateSpeed = 0.5;
+        this.controls.enableZoom = true;
+        this.controls.minDistance = 2;
+        this.controls.maxDistance = 8;
+        this.controls.autoRotate = false;
+
+        this.sphereRadius = 1.2;
+        this.createSphere();
+        this.createStars();
+
+        this.sphereGrid = Array.from({ length: this.SPHERE_ROWS }, () => Array(this.SPHERE_COLS).fill(0));
+        this.nextSphereGrid = Array.from({ length: this.SPHERE_ROWS }, () => Array(this.SPHERE_COLS).fill(0));
+
+        this.syncFromEngine();
+        this.animate = this.animate.bind(this);
+      }
+
+      createSphere() {
+        const geometry = new THREE.SphereGeometry(this.sphereRadius, 128, 128);
+
+        const vertexShader = `
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vPosition;
+          void main() {
+            vUv = uv;
+            vNormal = normalize(normalMatrix * normal);
+            vPosition = (modelViewMatrix * vec4(position, 1.0)).xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `;
+
+        const fragmentShader = `
+          uniform sampler2D cellTexture;
+          uniform float time;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vPosition;
+
+          void main() {
+            vec4 cellColor = texture2D(cellTexture, vUv);
+            float isAlive = cellColor.r;
+
+            vec3 baseColor = vec3(0.05, 0.05, 0.08);
+            vec3 aliveColor = vec3(0.0, 1.0, 0.53);
+
+            float gridX = step(0.98, fract(vUv.x * 200.0));
+            float gridY = step(0.98, fract(vUv.y * 100.0));
+            float grid = max(gridX, gridY) * 0.15;
+
+            vec3 color = mix(baseColor, aliveColor, isAlive * 0.9);
+            color += vec3(grid * 0.3, grid * 0.3, grid * 0.3);
+
+            vec3 viewDir = normalize(-vPosition);
+            float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 2.0);
+            color += aliveColor * fresnel * isAlive * 0.5;
+
+            float glow = isAlive * 0.3;
+            color += aliveColor * glow;
+
+            gl_FragColor = vec4(color, 1.0);
+          }
+        `;
+
+        this.cellTexture = new THREE.DataTexture(
+          new Uint8Array(this.SPHERE_COLS * this.SPHERE_ROWS * 4),
+          this.SPHERE_COLS,
+          this.SPHERE_ROWS,
+          THREE.RGBAFormat
+        );
+        this.cellTexture.needsUpdate = true;
+
+        this.material = new THREE.ShaderMaterial({
+          vertexShader,
+          fragmentShader,
+          uniforms: {
+            cellTexture: { value: this.cellTexture },
+            time: { value: 0 }
+          },
+          transparent: true
+        });
+
+        this.sphere = new THREE.Mesh(geometry, this.material);
+        this.scene.add(this.sphere);
+
+        const wireGeo = new THREE.SphereGeometry(this.sphereRadius * 1.002, 32, 32);
+        const wireMat = new THREE.MeshBasicMaterial({
+          color: 0x222222,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.15
+        });
+        this.wireframe = new THREE.Mesh(wireGeo, wireMat);
+        this.scene.add(this.wireframe);
+
+        const glowGeo = new THREE.SphereGeometry(this.sphereRadius * 0.98, 64, 64);
+        const glowMat = new THREE.MeshBasicMaterial({
+          color: 0x00ff88,
+          transparent: true,
+          opacity: 0.03,
+          side: THREE.BackSide
+        });
+        this.glowSphere = new THREE.Mesh(glowGeo, glowMat);
+        this.scene.add(this.glowSphere);
+      }
+
+      createStars() {
+        const starCount = 2000;
+        const positions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          const r = 10 + Math.random() * 20;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+          positions[i * 3 + 2] = r * Math.cos(phi);
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0xffffff,
+          size: 0.02,
+          transparent: true,
+          opacity: 0.6
+        });
+        this.stars = new THREE.Points(starGeo, starMat);
+        this.scene.add(this.stars);
+      }
+
+      syncFromEngine() {
+        const grid = this.engine.getGrid();
+        const scaleX = this.engine.cols / this.SPHERE_COLS;
+        const scaleY = this.engine.rows / this.SPHERE_ROWS;
+
+        for (let y = 0; y < this.SPHERE_ROWS; y++) {
+          for (let x = 0; x < this.SPHERE_COLS; x++) {
+            const srcX = Math.floor(x * scaleX);
+            const srcY = Math.floor(y * scaleY);
+            this.sphereGrid[y][x] = grid[srcY]?.[srcX] || 0;
+          }
+        }
+        this.updateTexture();
+      }
+
+      syncToEngine() {
+        const scaleX = this.engine.cols / this.SPHERE_COLS;
+        const scaleY = this.engine.rows / this.SPHERE_ROWS;
+
+        for (let y = 0; y < this.engine.rows; y++) {
+          for (let x = 0; x < this.engine.cols; x++) {
+            const sphereX = Math.floor(x / scaleX) % this.SPHERE_COLS;
+            const sphereY = Math.floor(y / scaleY) % this.SPHERE_ROWS;
+            this.engine.grid[y][x] = this.sphereGrid[sphereY]?.[sphereX] || 0;
+          }
+        }
+      }
+
+      updateTexture() {
+        const data = this.cellTexture.image.data;
+        for (let y = 0; y < this.SPHERE_ROWS; y++) {
+          for (let x = 0; x < this.SPHERE_COLS; x++) {
+            const idx = (y * this.SPHERE_COLS + x) * 4;
+            const alive = this.sphereGrid[y][x];
+            data[idx] = alive * 255;
+            data[idx + 1] = alive * 255;
+            data[idx + 2] = alive * 255;
+            data[idx + 3] = 255;
+          }
+        }
+        this.cellTexture.needsUpdate = true;
+      }
+
+      countSphereNeighbors(x, y) {
+        let count = 0;
+        const directions = [
+          [-1, -1], [-1, 0], [-1, 1],
+          [ 0, -1],          [ 0, 1],
+          [ 1, -1], [ 1, 0], [ 1, 1]
+        ];
+        for (const [dx, dy] of directions) {
+          const nx = (x + dx + this.SPHERE_COLS) % this.SPHERE_COLS;
+          const ny = (y + dy + this.SPHERE_ROWS) % this.SPHERE_ROWS;
+          count += this.sphereGrid[ny][nx];
+        }
+        return count;
+      }
+
+      nextGeneration() {
+        for (let y = 0; y < this.SPHERE_ROWS; y++) {
+          for (let x = 0; x < this.SPHERE_COLS; x++) {
+            const alive = this.sphereGrid[y][x] === 1;
+            const neighbors = this.countSphereNeighbors(x, y);
+            if (alive) {
+              this.nextSphereGrid[y][x] = (neighbors === 2 || neighbors === 3) ? 1 : 0;
+            } else {
+              this.nextSphereGrid[y][x] = (neighbors === 3) ? 1 : 0;
+            }
+          }
+        }
+        const temp = this.sphereGrid;
+        this.sphereGrid = this.nextSphereGrid;
+        this.nextSphereGrid = temp;
+        this.updateTexture();
+      }
+
+      start(speedInterval) {
+        if (this.isRunning) return;
+        this.isRunning = true;
+        this.speedInterval = speedInterval || 100;
+        this.lastFrameTime = 0;
+        this.animate();
+      }
+
+      stop() {
+        this.isRunning = false;
+        if (this.animationId) {
+          cancelAnimationFrame(this.animationId);
+          this.animationId = null;
+        }
+      }
+
+      animate(timestamp) {
+        if (!this.isRunning && !this.controls.enabled) return;
+
+        this.controls.update();
+
+        if (this.stars) {
+          this.stars.rotation.y += 0.0002;
+        }
+
+        this.material.uniforms.time.value = (timestamp || 0) * 0.001;
+
+        if (this.isRunning) {
+          if (this.lastFrameTime === 0) this.lastFrameTime = timestamp;
+          const elapsed = timestamp - this.lastFrameTime;
+          if (elapsed >= this.speedInterval) {
+            this.nextGeneration();
+            this.lastFrameTime = timestamp;
+          }
+        }
+
+        this.renderer3D.render(this.scene, this.camera);
+        this.animationId = requestAnimationFrame((t) => this.animate(t));
+      }
+
+      renderOnce() {
+        this.controls.update();
+        this.renderer3D.render(this.scene, this.camera);
+      }
+
+      dispose() {
+        this.stop();
+        this.controls.dispose();
+        this.renderer3D.dispose();
+        this.material.dispose();
+        this.cellTexture.dispose();
+      }
+    }
+
+    // ============================================================
+    // PatternLibrary Module
     // ============================================================
     class PatternLibrary {
       static patterns = {
-        // ── SPACESHIPS (движущиеся) ─────────────────────────────
         glider: {
           coords: [[1,0],[2,1],[0,2],[1,2],[2,2]],
           category: 'spaceship',
@@ -448,24 +695,22 @@
         lwss: {
           coords: [[1,0],[4,0],[0,1],[0,2],[4,2],[0,3],[1,3],[2,3],[3,3]],
           category: 'spaceship',
-          description: 'Lightweight Spaceship — moves horizontally'
+          description: 'Lightweight Spaceship'
         },
         mwss: {
           coords: [[2,0],[3,0],[4,0],[5,0],[6,0],[0,1],[1,1],[6,1],[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[0,3],[1,3],[3,3],[4,3]],
           category: 'spaceship',
-          description: 'Middleweight Spaceship — moves horizontally'
+          description: 'Middleweight Spaceship'
         },
         hwss: {
           coords: [[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[0,1],[1,1],[7,1],[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[0,3],[1,3],[3,3],[4,3],[5,3]],
           category: 'spaceship',
-          description: 'Heavyweight Spaceship — moves horizontally'
+          description: 'Heavyweight Spaceship'
         },
-
-        // ── OSCILLATORS (осцилляторы) ────────────────────────────
         blinker: {
           coords: [[0,0],[1,0],[2,0]],
           category: 'oscillator',
-          description: 'Period-2 oscillator — simplest'
+          description: 'Period-2 oscillator'
         },
         toad: {
           coords: [[1,1],[2,1],[3,1],[0,2],[1,2],[2,2]],
@@ -491,7 +736,7 @@
             [2,12],[3,12],[4,12],[8,12],[9,12],[10,12]
           ],
           category: 'oscillator',
-          description: 'Period-3 oscillator — large'
+          description: 'Period-3 oscillator'
         },
         pentadecathlon: {
           coords: [
@@ -508,48 +753,15 @@
           category: 'oscillator',
           description: 'Period-15 oscillator'
         },
-        queenBeeShuttle: {
-          coords: [
-            [0,0],[1,0],[2,0],[3,0],[4,0],[5,0],
-            [0,1],[1,1],[2,1],[3,1],[4,1],[5,1],
-            [2,2],[3,2],
-            [2,5],[3,5],
-            [0,6],[1,6],[2,6],[3,6],[4,6],[5,6],
-            [0,7],[1,7],[2,7],[3,7],[4,7],[5,7]
-          ],
-          category: 'oscillator',
-          description: 'Period-30 oscillator'
-        },
-        kokGalaxy: {
-          coords: [
-            [0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],
-            [0,1],[1,1],[2,1],[3,1],[4,1],[5,1],[6,1],[7,1],[8,1],
-            [0,2],[1,2],[2,2],
-            [0,3],[1,3],[2,3],
-            [0,4],[1,4],[2,4],
-            [0,5],[1,5],[2,5],
-            [6,6],[7,6],[8,6],
-            [6,7],[7,7],[8,7],
-            [6,8],[7,8],[8,8],
-            [6,9],[7,9],[8,9],
-            [6,10],[7,10],[8,10],
-            [0,11],[1,11],[2,11],[3,11],[4,11],[5,11],[6,11],[7,11],[8,11],
-            [0,12],[1,12],[2,12],[3,12],[4,12],[5,12],[6,12],[7,12],[8,12]
-          ],
-          category: 'oscillator',
-          description: 'Period-8 oscillator — rotating galaxy'
-        },
-
-        // ── STILL LIFE (неподвижные) ─────────────────────────────
         block: {
           coords: [[0,0],[1,0],[0,1],[1,1]],
           category: 'still',
-          description: 'Simplest still life — 2x2 square'
+          description: 'Simplest still life'
         },
         beehive: {
           coords: [[1,0],[2,0],[0,1],[3,1],[1,2],[2,2]],
           category: 'still',
-          description: 'Still life — hexagonal shape'
+          description: 'Still life — hexagonal'
         },
         loaf: {
           coords: [[1,0],[2,0],[0,1],[3,1],[1,2],[3,2],[2,3]],
@@ -564,10 +776,8 @@
         tub: {
           coords: [[1,0],[0,1],[2,1],[1,2]],
           category: 'still',
-          description: 'Still life — diamond shape'
+          description: 'Still life — diamond'
         },
-
-        // ── METHUSELAHS (долгоживущие) ───────────────────────────
         diehard: {
           coords: [[6,0],[0,1],[1,1],[1,2],[5,2],[6,2],[7,2]],
           category: 'methuselah',
@@ -583,23 +793,6 @@
           category: 'methuselah',
           description: 'Grows for 1103 generations'
         },
-        bHeptomino: {
-          coords: [[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2]],
-          category: 'methuselah',
-          description: 'Unstable — evolves chaotically'
-        },
-        century: {
-          coords: [[1,0],[2,0],[3,0],[2,1],[3,1],[4,1]],
-          category: 'methuselah',
-          description: 'Evolves into a block and blinker'
-        },
-        thunderbird: {
-          coords: [[1,0],[1,1],[1,2],[0,3],[2,3]],
-          category: 'methuselah',
-          description: 'Evolves into two blinkers'
-        },
-
-        // ── GUNS (пушки) ─────────────────────────────────────────
         gosperGliderGun: {
           coords: [
             [24,0],[22,1],[24,1],[12,2],[13,2],[20,2],[21,2],[34,2],[35,2],
@@ -608,7 +801,7 @@
             [10,6],[16,6],[24,6],[13,7],[15,7],[22,7],[24,7],[23,8],[24,8]
           ],
           category: 'gun',
-          description: 'First discovered glider gun — emits gliders forever'
+          description: 'First discovered glider gun'
         },
         simkinGliderGun: {
           coords: [
@@ -621,209 +814,8 @@
             [24,4],[25,4],[24,5],[25,5]
           ],
           category: 'gun',
-          description: 'Compact glider gun — smaller than Gosper'
+          description: 'Compact glider gun'
         },
-
-        // ── LISSAJOUS CURVES (кривые Лиссажу) ────────────────────
-        // Based on parametric equations: x = A*sin(a*t + delta), y = B*sin(b*t)
-        lissajous1_1: {
-          coords: [
-            [8,0],[9,0],[10,0],[11,0],
-            [6,1],[7,1],[12,1],[13,1],
-            [4,2],[5,2],[14,2],[15,2],
-            [3,3],[16,3],
-            [2,4],[17,4],
-            [2,5],[17,5],
-            [2,6],[17,6],
-            [3,7],[16,7],
-            [4,8],[5,8],[14,8],[15,8],
-            [6,9],[7,9],[12,9],[13,9],
-            [8,10],[9,10],[10,10],[11,10]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 1:1 — circle/ellipse pattern'
-        },
-        lissajous1_2: {
-          coords: [
-            [8,0],[9,0],
-            [7,1],[10,1],
-            [6,2],[11,2],
-            [5,3],[12,3],
-            [4,4],[13,4],
-            [3,5],[14,5],
-            [2,6],[15,6],
-            [2,7],[15,7],
-            [3,8],[14,8],
-            [4,9],[13,9],
-            [5,10],[12,10],
-            [6,11],[11,11],
-            [7,12],[10,12],
-            [8,13],[9,13]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 1:2 — figure-eight pattern'
-        },
-        lissajous1_3: {
-          coords: [
-            [8,0],[9,0],
-            [7,1],[10,1],
-            [6,2],[11,2],
-            [5,3],[12,3],
-            [4,4],[13,4],
-            [3,5],[14,5],
-            [2,6],[15,6],
-            [2,7],[15,7],
-            [3,8],[14,8],
-            [4,9],[13,9],
-            [5,10],[12,10],
-            [6,11],[11,11],
-            [7,12],[10,12],
-            [8,13],[9,13],
-            [8,14],[9,14]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 1:3 — three-lobed pattern'
-        },
-        lissajous2_3: {
-          coords: [
-            [9,0],[10,0],
-            [7,1],[8,1],[11,1],[12,1],
-            [5,2],[6,2],[13,2],[14,2],
-            [4,3],[15,3],
-            [3,4],[16,4],
-            [2,5],[17,5],
-            [2,6],[17,6],
-            [3,7],[16,7],
-            [4,8],[15,8],
-            [5,9],[6,9],[13,9],[14,9],
-            [7,10],[8,10],[11,10],[12,10],
-            [9,11],[10,11]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 2:3 — complex curve'
-        },
-        lissajous3_4: {
-          coords: [
-            [9,0],[10,0],
-            [7,1],[8,1],[11,1],[12,1],
-            [5,2],[6,2],[13,2],[14,2],
-            [4,3],[15,3],
-            [3,4],[16,4],
-            [2,5],[17,5],
-            [2,6],[17,6],
-            [3,7],[16,7],
-            [4,8],[15,8],
-            [5,9],[6,9],[13,9],[14,9],
-            [7,10],[8,10],[11,10],[12,10],
-            [9,11],[10,11]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 3:4 — four-lobed pattern'
-        },
-        lissajous5_6: {
-          coords: [
-            [10,0],[11,0],
-            [8,1],[9,1],[12,1],[13,1],
-            [6,2],[7,2],[14,2],[15,2],
-            [5,3],[16,3],
-            [4,4],[17,4],
-            [3,5],[18,5],
-            [3,6],[18,6],
-            [4,7],[17,7],
-            [5,8],[16,8],
-            [6,9],[7,9],[14,9],[15,9],
-            [8,10],[9,10],[12,10],[13,10],
-            [10,11],[11,11]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 5:6 — intricate pattern'
-        },
-        lissajous2_1: {
-          coords: [
-            [4,2],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],
-            [3,3],[16,3],
-            [2,4],[17,4],
-            [2,5],[17,5],
-            [3,6],[16,6],
-            [4,7],[5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7],[15,7]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 2:1 — horizontal figure-eight'
-        },
-        lissajous3_2: {
-          coords: [
-            [5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],
-            [4,3],[15,3],
-            [3,4],[16,4],
-            [3,5],[16,5],
-            [4,6],[15,6],
-            [5,7],[6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 3:2 — rotated complex curve'
-        },
-        lissajous3_1: {
-          coords: [
-            [6,1],[7,1],[8,1],[9,1],[10,1],[11,1],
-            [5,2],[12,2],
-            [4,3],[13,3],
-            [4,4],[13,4],
-            [5,5],[12,5],
-            [6,6],[7,6],[8,6],[9,6],[10,6],[11,6]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 3:1 — three horizontal lobes'
-        },
-        lissajous4_3: {
-          coords: [
-            [6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],
-            [5,3],[14,3],
-            [4,4],[15,4],
-            [4,5],[15,5],
-            [5,6],[14,6],
-            [6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 4:3 — elegant curve'
-        },
-        lissajous5_4: {
-          coords: [
-            [7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],
-            [6,3],[15,3],
-            [5,4],[16,4],
-            [5,5],[16,5],
-            [6,6],[15,6],
-            [7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 5:4 — fine-detailed curve'
-        },
-        lissajous5_2: {
-          coords: [
-            [6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],[15,2],
-            [5,3],[16,3],
-            [4,4],[17,4],
-            [4,5],[17,5],
-            [5,6],[16,6],
-            [6,7],[7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7],[15,7]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 5:2 — five-lobed pattern'
-        },
-        lissajous5_3: {
-          coords: [
-            [7,2],[8,2],[9,2],[10,2],[11,2],[12,2],[13,2],[14,2],
-            [6,3],[15,3],
-            [5,4],[16,4],
-            [5,5],[16,5],
-            [6,6],[15,6],
-            [7,7],[8,7],[9,7],[10,7],[11,7],[12,7],[13,7],[14,7]
-          ],
-          category: 'lissajous',
-          description: 'Lissajous 5:3 — asymmetric curve'
-        },
-
-        // ── GEOMETRIC SHAPES (геометрические фигуры) ─────────────
         pentagram: {
           coords: [
             [8,0],[9,0],[10,0],
@@ -860,7 +852,7 @@
             [9,12],[10,12]
           ],
           category: 'geometric',
-          description: 'Star of David — hexagram'
+          description: 'Star of David'
         },
         hexagon: {
           coords: [
@@ -876,21 +868,6 @@
           category: 'geometric',
           description: 'Regular hexagon'
         },
-        octagon: {
-          coords: [
-            [3,0],[4,0],[5,0],[6,0],[7,0],[8,0],
-            [2,1],[9,1],
-            [1,2],[10,2],
-            [0,3],[11,3],
-            [0,4],[11,4],
-            [0,5],[11,5],
-            [1,6],[10,6],
-            [2,7],[9,7],
-            [3,8],[4,8],[5,8],[6,8],[7,8],[8,8]
-          ],
-          category: 'geometric',
-          description: 'Regular octagon'
-        },
         diamond: {
           coords: [
             [6,0],[7,0],
@@ -904,7 +881,7 @@
             [6,8],[7,8]
           ],
           category: 'geometric',
-          description: 'Diamond / rhombus shape'
+          description: 'Diamond / rhombus'
         },
         cross: {
           coords: [
@@ -922,13 +899,12 @@
 
       static getCategories() {
         return {
-          spaceship: 'Spaceships (движущиеся)',
-          oscillator: 'Oscillators (осцилляторы)',
-          still: 'Still Life (неподвижные)',
-          methuselah: 'Methuselahs (долгоживущие)',
-          gun: 'Guns (пушки)',
-          lissajous: 'Lissajous Curves (кривые Лиссажу)',
-          geometric: 'Geometric Shapes (геометрические)'
+          spaceship: 'Spaceships',
+          oscillator: 'Oscillators',
+          still: 'Still Life',
+          methuselah: 'Methuselahs',
+          gun: 'Guns',
+          geometric: 'Geometric'
         };
       }
 
@@ -941,24 +917,6 @@
         for (const [key, data] of Object.entries(this.patterns)) {
           if (result[data.category]) {
             result[data.category].push({ key, ...data });
-          }
-        }
-        return result;
-      }
-
-      static getPatternNames() {
-        const byCat = this.getPatternsByCategory();
-        const cats = this.getCategories();
-        const result = [];
-        for (const [catKey, catName] of Object.entries(cats)) {
-          const patterns = byCat[catKey];
-          for (const p of patterns) {
-            result.push({
-              key: p.key,
-              name: p.name || p.key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()),
-              category: catName,
-              description: p.description
-            });
           }
         }
         return result;
@@ -983,7 +941,6 @@
         }
         const width = maxX + 1;
         const height = maxY + 1;
-        // Center on virtual grid (or viewport if renderer provided)
         let offsetX, offsetY;
         if (renderer) {
           const visibleCols = Math.ceil(800 / renderer.cellSize);
@@ -1006,445 +963,280 @@
     }
 
     // ============================================================
-    
+    // App Initialization
     // ============================================================
-    // Oscilloscope Module — Parametric Lissajous curves
-    // ============================================================
-    class Oscilloscope {
-      constructor(canvas) {
-        this.canvas = canvas;
-        this.ctx = canvas.getContext('2d');
-        this.freqA = 3;
-        this.freqB = 4;
-        this.phase = 0;
-        this.speed = 0.02;
-        this.t = 0;
-        this.trace = [];
-        this.isRunning = false;
-        this.animationId = null;
-        this.showTrace = true;
-        this.amplitude = 250;
-        this.centerX = 400;
-        this.centerY = 300;
-      }
+    const canvas = document.getElementById('gameCanvas');
+    const threeCanvas = document.getElementById('threeCanvas');
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const stepBtn = document.getElementById('stepBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const speedSelect = document.getElementById('speedSelect');
+    const patternSelect = document.getElementById('patternSelect');
+    const clearBtn = document.getElementById('clearBtn');
+    const zoomInBtn = document.getElementById('zoomIn');
+    const zoomOutBtn = document.getElementById('zoomOut');
+    const resetViewBtn = document.getElementById('resetView');
+    const scaleIndicator = document.getElementById('scaleIndicator');
+    const patternInfo = document.getElementById('patternInfo');
+    const sphereBtn = document.getElementById('sphereBtn');
+    const sphereHint = document.getElementById('sphereHint');
 
-      setParams(freqA, freqB, phase, speed) {
-        this.freqA = freqA;
-        this.freqB = freqB;
-        this.phase = phase * Math.PI / 180;
-        this.speed = speed * 0.001;
-      }
+    let engine = new GameEngine({ cols: 800, rows: 600 });
+    const renderer = new CanvasRenderer({ canvas, engine, cellSize: 10 });
 
-      start() {
-        if (this.isRunning) return;
-        this.isRunning = true;
-        this.t = 0;
-        this.trace = [];
-        this.animate();
-      }
+    let isRunning = false;
+    let animationId = null;
+    let lastFrameTime = 0;
 
-      stop() {
-        this.isRunning = false;
-        if (this.animationId) {
-          cancelAnimationFrame(this.animationId);
-          this.animationId = null;
-        }
-      }
+    const speedMap = { slow: 200, normal: 100, fast: 50 };
+    let currentSpeed = 'normal';
+    let speedInterval = speedMap[currentSpeed];
 
-      animate() {
-        if (!this.isRunning) return;
-        this.ctx.fillStyle = '#0d0d0d';
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        this.drawGrid();
-        const x = this.centerX + this.amplitude * Math.sin(this.freqA * this.t + this.phase);
-        const y = this.centerY + this.amplitude * Math.sin(this.freqB * this.t);
-        this.trace.push({ x, y });
-        if (this.trace.length > 2000) this.trace.shift();
-        if (this.showTrace && this.trace.length > 1) {
-          this.ctx.strokeStyle = '#00ff88';
-          this.ctx.lineWidth = 2;
-          this.ctx.beginPath();
-          this.ctx.moveTo(this.trace[0].x, this.trace[0].y);
-          for (let i = 1; i < this.trace.length; i++) {
-            this.ctx.lineTo(this.trace[i].x, this.trace[i].y);
-          }
-          this.ctx.stroke();
-        }
-        this.ctx.fillStyle = '#00ff88';
-        this.ctx.shadowColor = '#00ff88';
-        this.ctx.shadowBlur = 15;
-        this.ctx.beginPath();
-        this.ctx.arc(x, y, 4, 0, Math.PI * 2);
-        this.ctx.fill();
-        this.ctx.shadowBlur = 0;
-        this.ctx.strokeStyle = '#333';
-        this.ctx.lineWidth = 1;
-        this.ctx.beginPath();
-        this.ctx.moveTo(this.centerX - 10, this.centerY);
-        this.ctx.lineTo(this.centerX + 10, this.centerY);
-        this.ctx.moveTo(this.centerX, this.centerY - 10);
-        this.ctx.lineTo(this.centerX, this.centerY + 10);
-        this.ctx.stroke();
-        this.t += this.speed;
-        this.animationId = requestAnimationFrame(() => this.animate());
+    // Populate pattern dropdown
+    const byCat = PatternLibrary.getPatternsByCategory();
+    const cats = PatternLibrary.getCategories();
+    for (const [catKey, catName] of Object.entries(cats)) {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = catName;
+      const patterns = byCat[catKey];
+      for (const p of patterns) {
+        const opt = document.createElement('option');
+        opt.value = p.key;
+        const displayName = p.key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        opt.textContent = displayName;
+        optgroup.appendChild(opt);
       }
+      patternSelect.appendChild(optgroup);
+    }
 
-      drawGrid() {
-        this.ctx.strokeStyle = '#1a1a1a';
-        this.ctx.lineWidth = 1;
-        for (let x = 0; x <= this.canvas.width; x += 50) {
-          this.ctx.beginPath();
-          this.ctx.moveTo(x, 0);
-          this.ctx.lineTo(x, this.canvas.height);
-          this.ctx.stroke();
-        }
-        for (let y = 0; y <= this.canvas.height; y += 50) {
-          this.ctx.beginPath();
-          this.ctx.moveTo(0, y);
-          this.ctx.lineTo(this.canvas.width, y);
-          this.ctx.stroke();
-        }
-      }
+    renderer.render();
+    playBtn.disabled = false;
+    pauseBtn.disabled = true;
+    canvas.style.cursor = 'crosshair';
 
-      convertToLife(engine, cellSize) {
-        const cols = engine.cols;
-        const rows = engine.rows;
-        for (let y = 0; y < rows; y++) {
-          for (let x = 0; x < cols; x++) {
-            engine.grid[y][x] = 0;
-          }
-        }
-        const cellSet = new Set();
-        // Calculate bounds of trace to center it on virtual grid
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const point of this.trace) {
-          const gx = Math.floor(point.x / cellSize);
-          const gy = Math.floor(point.y / cellSize);
-          minX = Math.min(minX, gx);
-          minY = Math.min(minY, gy);
-          maxX = Math.max(maxX, gx);
-          maxY = Math.max(maxY, gy);
-        }
-        const traceWidth = maxX - minX + 1;
-        const traceHeight = maxY - minY + 1;
-        const offsetX = Math.floor((cols - traceWidth) / 2) - minX;
-        const offsetY = Math.floor((rows - traceHeight) / 2) - minY;
-        
-        for (const point of this.trace) {
-          const gx = Math.floor(point.x / cellSize) + offsetX;
-          const gy = Math.floor(point.y / cellSize) + offsetY;
-          if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
-            cellSet.add(`${gx},${gy}`);
-            for (let dx = -1; dx <= 1; dx++) {
-              for (let dy = -1; dy <= 1; dy++) {
-                const nx = gx + dx;
-                const ny = gy + dy;
-                if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) {
-                  cellSet.add(`${nx},${ny}`);
-                }
-              }
-            }
-          }
-        }
-        for (const key of cellSet) {
-          const [gx, gy] = key.split(',').map(Number);
-          engine.setCell(gx, gy, 1);
-        }
+    let sphere3D = null;
+    let isSphereMode = false;
+
+    function startSimulation() {
+      if (isRunning) return;
+      isRunning = true;
+      lastFrameTime = 0;
+      playBtn.disabled = true;
+      pauseBtn.disabled = false;
+      canvas.style.cursor = 'default';
+      if (isSphereMode && sphere3D) {
+        sphere3D.start(speedInterval);
+      } else {
+        animationId = requestAnimationFrame(gameLoop);
       }
     }
 
-    // App Initialization
-    // ============================================================
-    document.addEventListener('DOMContentLoaded', () => {
-      const canvas = document.getElementById('gameCanvas');
-      const playBtn = document.getElementById('playBtn');
-      const pauseBtn = document.getElementById('pauseBtn');
-      const stepBtn = document.getElementById('stepBtn');
-      const resetBtn = document.getElementById('resetBtn');
-      const speedSelect = document.getElementById('speedSelect');
-      const patternSelect = document.getElementById('patternSelect');
-      const clearBtn = document.getElementById('clearBtn');
-      const zoomInBtn = document.getElementById('zoomIn');
-      const zoomOutBtn = document.getElementById('zoomOut');
-      const resetViewBtn = document.getElementById('resetView');
-      const scaleIndicator = document.getElementById('scaleIndicator');
-      const patternInfo = document.getElementById('patternInfo');
-
-      let engine = new GameEngine({ cols: 800, rows: 600 });
-      const renderer = new CanvasRenderer({ canvas, engine, cellSize: 10 });
-
-      let isRunning = false;
-      let animationId = null;
-      let lastFrameTime = 0;
-
-      const speedMap = { slow: 200, normal: 100, fast: 50 };
-      let currentSpeed = 'normal';
-      let speedInterval = speedMap[currentSpeed];
-
-      // Populate pattern dropdown with optgroups
-      const byCat = PatternLibrary.getPatternsByCategory();
-      const cats = PatternLibrary.getCategories();
-      for (const [catKey, catName] of Object.entries(cats)) {
-        const optgroup = document.createElement('optgroup');
-        optgroup.label = catName;
-        const patterns = byCat[catKey];
-        for (const p of patterns) {
-          const opt = document.createElement('option');
-          opt.value = p.key;
-          const displayName = p.key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-          opt.textContent = displayName;
-          optgroup.appendChild(opt);
-        }
-        patternSelect.appendChild(optgroup);
+    function stopSimulation() {
+      isRunning = false;
+      if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
       }
-
-      renderer.render();
-
+      if (sphere3D) {
+        sphere3D.stop();
+      }
       playBtn.disabled = false;
       pauseBtn.disabled = true;
       canvas.style.cursor = 'crosshair';
+    }
 
-      function startSimulation() {
-        if (isRunning) return;
-        isRunning = true;
-        lastFrameTime = 0;
-        playBtn.disabled = true;
-        pauseBtn.disabled = false;
-        canvas.style.cursor = 'default';
-        animationId = requestAnimationFrame(gameLoop);
-      }
-
-      function stopSimulation() {
-        isRunning = false;
-        if (animationId !== null) {
-          cancelAnimationFrame(animationId);
-          animationId = null;
-        }
-        playBtn.disabled = false;
-        pauseBtn.disabled = true;
-        canvas.style.cursor = 'crosshair';
-      }
-
-      function gameLoop(timestamp) {
-        if (!isRunning) return;
-        if (lastFrameTime === 0) lastFrameTime = timestamp;
-        const elapsed = timestamp - lastFrameTime;
-        if (elapsed >= speedInterval) {
-          engine.nextGeneration();
-          renderer.render();
-          lastFrameTime = timestamp;
-        }
-        animationId = requestAnimationFrame(gameLoop);
-      }
-
-      function resetGrid() {
-        stopSimulation();
-        engine = new GameEngine({ cols: 800, rows: 600 });
-        renderer.engine = engine;
-        renderer.render();
-        patternSelect.value = '';
-        patternInfo.textContent = '';
-      }
-
-      function clearGrid() {
-        stopSimulation();
-        for (let y = 0; y < engine.VIRTUAL_ROWS; y++) {
-          for (let x = 0; x < engine.VIRTUAL_COLS; x++) {
-            engine.grid[y][x] = 0;
-          }
-        }
-        renderer.render();
-      }
-
-      playBtn.addEventListener('click', startSimulation);
-      pauseBtn.addEventListener('click', stopSimulation);
-      stepBtn.addEventListener('click', () => {
-        stopSimulation();
+    function gameLoop(timestamp) {
+      if (!isRunning) return;
+      if (lastFrameTime === 0) lastFrameTime = timestamp;
+      const elapsed = timestamp - lastFrameTime;
+      if (elapsed >= speedInterval) {
         engine.nextGeneration();
         renderer.render();
-      });
-      resetBtn.addEventListener('click', resetGrid);
-      clearBtn.addEventListener('click', clearGrid);
-
-      // Zoom and Pan controls
-      function updateScaleIndicator() {
-        const zoomPercent = Math.round((10 / renderer.cellSize) * 100);
-        scaleIndicator.textContent = zoomPercent + '%';
+        lastFrameTime = timestamp;
       }
+      animationId = requestAnimationFrame(gameLoop);
+    }
 
-      zoomInBtn.addEventListener('click', () => {
-        if (isOscilloscopeMode) return;
-        renderer.zoomIn();
-        renderer.render();
-        updateScaleIndicator();
-      });
+    function resetGrid() {
+      stopSimulation();
+      engine = new GameEngine({ cols: 800, rows: 600 });
+      renderer.engine = engine;
+      if (sphere3D) {
+        sphere3D.engine = engine;
+        sphere3D.syncFromEngine();
+      }
+      renderer.render();
+      patternSelect.value = '';
+      patternInfo.textContent = '';
+    }
 
-      zoomOutBtn.addEventListener('click', () => {
-        if (isOscilloscopeMode) return;
-        renderer.zoomOut();
-        renderer.render();
-        updateScaleIndicator();
-      });
-
-      resetViewBtn.addEventListener('click', () => {
-        if (isOscilloscopeMode) return;
-        renderer.resetView();
-        renderer.render();
-        updateScaleIndicator();
-      });
-
-      patternSelect.addEventListener('change', (e) => {
-        const key = e.target.value;
-        if (!key) {
-          patternInfo.textContent = '';
-          return;
+    function clearGrid() {
+      stopSimulation();
+      for (let y = 0; y < engine.VIRTUAL_ROWS; y++) {
+        for (let x = 0; x < engine.VIRTUAL_COLS; x++) {
+          engine.grid[y][x] = 0;
         }
-        stopSimulation();
-        PatternLibrary.placePattern(engine, key, renderer);
+      }
+      if (sphere3D) sphere3D.syncFromEngine();
+      renderer.render();
+    }
+
+    function updateScaleIndicator() {
+      const zoomPercent = Math.round((10 / renderer.cellSize) * 100);
+      scaleIndicator.textContent = zoomPercent + '%';
+    }
+
+    playBtn.addEventListener('click', startSimulation);
+    pauseBtn.addEventListener('click', stopSimulation);
+    stepBtn.addEventListener('click', () => {
+      stopSimulation();
+      if (isSphereMode && sphere3D) {
+        sphere3D.nextGeneration();
+        sphere3D.renderOnce();
+      } else {
+        engine.nextGeneration();
         renderer.render();
-        const desc = PatternLibrary.getDescription(key);
-        patternInfo.textContent = desc;
-      });
-
-      speedSelect.addEventListener('change', (e) => {
-        currentSpeed = e.target.value;
-        speedInterval = speedMap[currentSpeed];
-      });
-
-      canvas.addEventListener('click', (event) => {
-        if (isRunning) return;
-        const rect = canvas.getBoundingClientRect();
-        const x = Math.floor((event.clientX - rect.left) / renderer.cellSize) + renderer.offsetX;
-        const y = Math.floor((event.clientY - rect.top) / renderer.cellSize) + renderer.offsetY;
-        if (x >= 0 && x < engine.cols && y >= 0 && y < engine.rows) {
-          const currentState = engine.grid[y][x];
-          engine.setCell(x, y, currentState === 0 ? 1 : 0);
-          renderer.render();
-        }
-      });
-
-
-      // Mode switching
-      const modeToggle = document.getElementById('modeToggle');
-      const gameControls = document.getElementById('gameControls');
-      const oscControls = document.getElementById('oscilloscopeControls');
-      const freezeBtn = document.getElementById('freezeBtn');
-      const freqAInput = document.getElementById('freqA');
-      const freqBInput = document.getElementById('freqB');
-      const phaseShiftInput = document.getElementById('phaseShift');
-      const phaseValue = document.getElementById('phaseValue');
-      const oscSpeedInput = document.getElementById('oscSpeed');
-      const traceToggleInput = document.getElementById('traceToggle');
-      let isOscilloscopeMode = false;
-      const oscilloscope = new Oscilloscope(canvas);
-
-      modeToggle.addEventListener('click', () => {
-        isOscilloscopeMode = !isOscilloscopeMode;
-        if (isOscilloscopeMode) {
-          modeToggle.textContent = 'Game Mode';
-          gameControls.classList.add('hidden');
-          oscControls.classList.add('active');
-          patternInfo.textContent = 'Oscilloscope Mode — Adjust frequency ratio and phase shift, then Freeze & Convert';
-          stopSimulation();
-          oscilloscope.setParams(
-            parseInt(freqAInput.value),
-            parseInt(freqBInput.value),
-            parseInt(phaseShiftInput.value),
-            parseInt(oscSpeedInput.value)
-          );
-          oscilloscope.showTrace = traceToggleInput.checked;
-          oscilloscope.start();
-        } else {
-          modeToggle.textContent = 'Oscilloscope Mode';
-          gameControls.classList.remove('hidden');
-          oscControls.classList.remove('active');
-          patternInfo.textContent = 'Oscillogram converted to Game of Life pattern. Press Play to evolve!';
-          oscilloscope.stop();
-          oscilloscope.convertToLife(engine, 10);
-          renderer.resetView();
-          renderer.render();
-          updateScaleIndicator();
-        }
-      });
-
-      freqAInput.addEventListener('change', () => {
-        if (isOscilloscopeMode) { oscilloscope.freqA = parseInt(freqAInput.value); oscilloscope.trace = []; }
-      });
-      freqBInput.addEventListener('change', () => {
-        if (isOscilloscopeMode) { oscilloscope.freqB = parseInt(freqBInput.value); oscilloscope.trace = []; }
-      });
-      phaseShiftInput.addEventListener('input', () => {
-        phaseValue.textContent = phaseShiftInput.value + '°';
-        if (isOscilloscopeMode) { oscilloscope.phase = parseInt(phaseShiftInput.value) * Math.PI / 180; oscilloscope.trace = []; }
-      });
-      oscSpeedInput.addEventListener('input', () => {
-        if (isOscilloscopeMode) { oscilloscope.speed = parseInt(oscSpeedInput.value) * 0.001; }
-      });
-      traceToggleInput.addEventListener('change', () => {
-        if (isOscilloscopeMode) { oscilloscope.showTrace = traceToggleInput.checked; }
-      });
-
-      freezeBtn.addEventListener('click', () => {
-        if (!isOscilloscopeMode) return;
-        oscilloscope.stop();
-        oscilloscope.convertToLife(engine, 10);
-        isOscilloscopeMode = false;
-        modeToggle.textContent = 'Oscilloscope Mode';
-        gameControls.classList.remove('hidden');
-        oscControls.classList.remove('active');
-        patternInfo.textContent = 'Converted Lissajous curve to Game of Life pattern. Press Play to evolve!';
-        renderer.resetView();
-        renderer.render();
-        updateScaleIndicator();
-      });
+      }
     });
-  
-      // Keyboard shortcuts for zoom and pan
-      document.addEventListener('keydown', (e) => {
-        // Zoom shortcuts
-        if (e.key === '+' || e.key === '=' || e.code === 'Equal') {
-          e.preventDefault();
-          if (!isOscilloscopeMode) zoomInBtn.click();
-        }
-        if (e.key === '-' || e.key === 'Minus' || e.code === 'Minus') {
-          e.preventDefault();
-          if (!isOscilloscopeMode) zoomOutBtn.click();
-        }
-        if (e.key === 'r' || e.key === 'R') {
-          e.preventDefault();
-          if (!isOscilloscopeMode) resetViewBtn.click();
+    resetBtn.addEventListener('click', resetGrid);
+    clearBtn.addEventListener('click', clearGrid);
+
+    zoomInBtn.addEventListener('click', () => {
+      if (isSphereMode) return;
+      renderer.zoomIn();
+      renderer.render();
+      updateScaleIndicator();
+    });
+
+    zoomOutBtn.addEventListener('click', () => {
+      if (isSphereMode) return;
+      renderer.zoomOut();
+      renderer.render();
+      updateScaleIndicator();
+    });
+
+    resetViewBtn.addEventListener('click', () => {
+      if (isSphereMode) return;
+      renderer.resetView();
+      renderer.render();
+      updateScaleIndicator();
+    });
+
+    patternSelect.addEventListener('change', (e) => {
+      const key = e.target.value;
+      if (!key) {
+        patternInfo.textContent = '';
+        return;
+      }
+      stopSimulation();
+      PatternLibrary.placePattern(engine, key, renderer);
+      if (sphere3D) sphere3D.syncFromEngine();
+      renderer.render();
+      const desc = PatternLibrary.getDescription(key);
+      patternInfo.textContent = desc;
+    });
+
+    speedSelect.addEventListener('change', (e) => {
+      currentSpeed = e.target.value;
+      speedInterval = speedMap[currentSpeed];
+      if (sphere3D) sphere3D.speedInterval = speedInterval;
+    });
+
+    canvas.addEventListener('click', (event) => {
+      if (isRunning || isSphereMode) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor((event.clientX - rect.left) / renderer.cellSize) + renderer.offsetX;
+      const y = Math.floor((event.clientY - rect.top) / renderer.cellSize) + renderer.offsetY;
+      if (x >= 0 && x < engine.cols && y >= 0 && y < engine.rows) {
+        const currentState = engine.grid[y][x];
+        engine.setCell(x, y, currentState === 0 ? 1 : 0);
+        renderer.render();
+      }
+    });
+
+    // 3D Sphere toggle
+    sphereBtn.addEventListener('click', () => {
+      isSphereMode = !isSphereMode;
+      if (isSphereMode) {
+        sphereBtn.textContent = '2D Grid';
+        sphereBtn.classList.add('active');
+        canvas.classList.add('hidden');
+        threeCanvas.classList.add('active');
+        sphereHint.style.display = 'block';
+        patternInfo.textContent = '3D Sphere Mode — Game of Life mapped to sphere surface';
+
+        if (!sphere3D) {
+          sphere3D = new SphereLife3D(document.getElementById('canvasContainer'), engine);
+        } else {
+          sphere3D.syncFromEngine();
         }
 
-        // Pan shortcuts
-        if (!isOscilloscopeMode) {
-          const panStep = Math.max(1, Math.floor(20 / renderer.cellSize));
-          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-            e.preventDefault();
-            renderer.pan(-panStep, 0);
-            renderer.render();
-            updateScaleIndicator();
-          }
-          if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-            e.preventDefault();
-            renderer.pan(panStep, 0);
-            renderer.render();
-            updateScaleIndicator();
-          }
-          if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-            e.preventDefault();
-            renderer.pan(0, -panStep);
-            renderer.render();
-            updateScaleIndicator();
-          }
-          if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-            e.preventDefault();
-            renderer.pan(0, panStep);
-            renderer.render();
-      updateScaleIndicator();
-            updateScaleIndicator();
-          }
+        sphere3D.isRunning = false;
+        sphere3D.animate();
+
+        if (isRunning) {
+          sphere3D.start(speedInterval);
         }
-      });
-</script>
+      } else {
+        sphereBtn.textContent = '3D Sphere';
+        sphereBtn.classList.remove('active');
+        canvas.classList.remove('hidden');
+        threeCanvas.classList.remove('active');
+        sphereHint.style.display = 'none';
+        patternInfo.textContent = 'Back to 2D mode';
+
+        if (sphere3D) {
+          sphere3D.stop();
+          sphere3D.syncToEngine();
+        }
+
+        renderer.render();
+
+        if (isRunning) {
+          animationId = requestAnimationFrame(gameLoop);
+        }
+      }
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '+' || e.key === '=' || e.code === 'Equal') {
+        e.preventDefault();
+        if (!isSphereMode) zoomInBtn.click();
+      }
+      if (e.key === '-' || e.key === 'Minus' || e.code === 'Minus') {
+        e.preventDefault();
+        if (!isSphereMode) zoomOutBtn.click();
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        if (!isSphereMode) resetViewBtn.click();
+      }
+      if (!isSphereMode) {
+        const panStep = Math.max(1, Math.floor(20 / renderer.cellSize));
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          e.preventDefault();
+          renderer.pan(-panStep, 0);
+          renderer.render();
+        }
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          renderer.pan(panStep, 0);
+          renderer.render();
+        }
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          e.preventDefault();
+          renderer.pan(0, -panStep);
+          renderer.render();
+        }
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          renderer.pan(0, panStep);
+          renderer.render();
+        }
+      }
+    });
+  </script>
 </body>
 </html>
