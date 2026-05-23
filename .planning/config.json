@@ -1,0 +1,9 @@
+{
+  "project_name": "Conway's Game of Life Web Application",
+  "version": "1.0.0",
+  "author": "Vitaly Vitenko",
+  "default_vm": "docker-vm",
+  "deployment_method": "nginx-static",
+  "ui_framework": "vanilla-js",
+  "renderer": "html5-canvas"
+}
