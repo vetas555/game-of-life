@@ -14,12 +14,21 @@
     body {
       background-color: #1a1a1a;
       display: flex;
-      flex-direction: column;
-      align-items: center;
+      flex-direction: row;
+      align-items: flex-start;
       justify-content: center;
       min-height: 100vh;
+      padding: 20px;
+      gap: 16px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      overflow: hidden;
+      overflow: auto;
+    }
+
+    #mainWrapper {
+      display: flex;
+      flex-direction: row;
+      gap: 16px;
+      align-items: flex-start;
     }
 
     #canvasContainer {
@@ -58,18 +67,21 @@
     }
 
     .controls {
-      margin-top: 16px;
       display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: 900px;
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+      width: 140px;
+    }
+
+    .controls button,
+    .controls select {
+      width: 100%;
     }
 
     button {
-      padding: 8px 20px;
-      font-size: 14px;
+      padding: 8px 12px;
+      font-size: 13px;
       font-weight: 500;
       color: #e0e0e0;
       background-color: #2a2a2a;
@@ -107,8 +119,8 @@
     }
 
     select {
-      padding: 8px 12px;
-      font-size: 14px;
+      padding: 8px 10px;
+      font-size: 13px;
       font-weight: 500;
       color: #e0e0e0;
       background-color: #2a2a2a;
@@ -155,7 +167,7 @@
     input[type="number"] {
       width: 60px;
       padding: 6px 8px;
-      font-size: 14px;
+      font-size: 13px;
       color: #e0e0e0;
       background-color: #2a2a2a;
       border: 1px solid #444;
@@ -176,21 +188,21 @@
 
     .zoom-controls {
       display: flex;
-      gap: 8px;
+      gap: 4px;
       align-items: center;
     }
 
     .zoom-btn {
-      padding: 6px 14px;
-      font-size: 16px;
+      padding: 6px 10px;
+      font-size: 14px;
       font-weight: 700;
-      min-width: 40px;
+      min-width: 32px;
     }
 
     .scale-indicator {
       color: #888;
-      font-size: 12px;
-      min-width: 60px;
+      font-size: 11px;
+      min-width: 40px;
       text-align: center;
     }
 
@@ -203,36 +215,39 @@
   </style>
 </head>
 <body>
-  <div id="canvasContainer">
-    <canvas id="gameCanvas" width="800" height="600"></canvas>
-    <canvas id="threeCanvas" width="800" height="600"></canvas>
-  </div>
-
-  <div class="controls" id="mainControls">
-    <button id="playBtn">Play</button>
-    <button id="pauseBtn" disabled>Pause</button>
-    <button id="stepBtn">Step</button>
-    <button id="resetBtn">Reset</button>
-    <div class="zoom-controls">
-      <button id="zoomOut" class="zoom-btn" title="Zoom Out (-)">−</button>
-      <span class="scale-indicator" id="scaleIndicator">100%</span>
-      <button id="zoomIn" class="zoom-btn" title="Zoom In (+)">+</button>
-      <button id="resetView" title="Reset View (R)">Reset</button>
+  <div id="mainWrapper">
+    <div class="controls" id="mainControls">
+      <button id="playBtn">Play</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="stepBtn">Step</button>
+      <button id="resetBtn">Reset</button>
+      <div class="zoom-controls">
+        <button id="zoomOut" class="zoom-btn" title="Zoom Out (-)">−</button>
+        <span class="scale-indicator" id="scaleIndicator">100%</span>
+        <button id="zoomIn" class="zoom-btn" title="Zoom In (+)">+</button>
+      </div>
+      <button id="resetView" title="Reset View (R)">Reset View</button>
+      <select id="patternSelect">
+        <option value="">-- Select Pattern --</option>
+      </select>
+      <button id="clearBtn">Clear Grid</button>
+      <select id="speedSelect">
+        <option value="slow">Slow</option>
+        <option value="normal" selected>Normal</option>
+        <option value="fast">Fast</option>
+      </select>
+      <button id="sphereBtn" class="mode-btn">3D Sphere</button>
     </div>
-    <select id="patternSelect">
-      <option value="">-- Select Pattern --</option>
-    </select>
-    <button id="clearBtn">Clear Grid</button>
-    <select id="speedSelect">
-      <option value="slow">Slow</option>
-      <option value="normal" selected>Normal</option>
-      <option value="fast">Fast</option>
-    </select>
-    <button id="sphereBtn" class="mode-btn">3D Sphere</button>
-  </div>
 
-  <div class="pattern-info" id="patternInfo"></div>
-  <div class="sphere-hint" id="sphereHint" style="display:none;">Drag to rotate sphere • Scroll to zoom</div>
+    <div>
+      <div id="canvasContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <canvas id="threeCanvas" width="800" height="600"></canvas>
+      </div>
+      <div class="pattern-info" id="patternInfo"></div>
+      <div class="sphere-hint" id="sphereHint" style="display:none;">Drag to rotate sphere • Scroll to zoom</div>
+    </div>
+  </div>
 
   <script src="three.min.js"></script>
   <script src="OrbitControls.js"></script>
@@ -250,47 +265,171 @@
         this.grid = Array.from({ length: this.VIRTUAL_ROWS }, () => Array(this.VIRTUAL_COLS).fill(0));
       }
 
-      setCell(x, y, alive) {
-        if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
-          this.grid[y][x] = alive ? 1 : 0;
-        }
-      }
-
-      countNeighbors(x, y) {
-        let count = 0;
-        const directions = [
-          [-1, -1], [-1, 0], [-1, 1],
-          [ 0, -1],          [ 0, 1],
-          [ 1, -1], [ 1, 0], [ 1, 1]
-        ];
-        for (const [dx, dy] of directions) {
-          const nx = (x + dx + this.cols) % this.cols;
-          const ny = (y + dy + this.rows) % this.rows;
-          count += this.grid[ny][nx];
-        }
-        return count;
-      }
-
-      nextGeneration() {
-        const nextGrid = Array.from({ length: this.rows }, () => Array(this.cols).fill(0));
+      randomize() {
         for (let y = 0; y < this.rows; y++) {
           for (let x = 0; x < this.cols; x++) {
-            const alive = this.grid[y][x] === 1;
-            const neighbors = this.countNeighbors(x, y);
-            if (alive) {
-              if (neighbors === 2 || neighbors === 3) nextGrid[y][x] = 1;
-            } else {
-              if (neighbors === 3) nextGrid[y][x] = 1;
+            this.grid[y][x] = Math.random() > 0.85 ? 1 : 0;
+          }
+        }
+      }
+
+      clear() {
+        for (let y = 0; y < this.rows; y++) {
+          for (let x = 0; x < this.cols; x++) {
+            this.grid[y][x] = 0;
+          }
+        }
+      }
+
+      step() {
+        const newGrid = Array.from({ length: this.rows }, () => Array(this.cols).fill(0));
+        for (let y = 0; y < this.rows; y++) {
+          for (let x = 0; x < this.cols; x++) {
+            let neighbors = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const ny = (y + dy + this.rows) % this.rows;
+                const nx = (x + dx + this.cols) % this.cols;
+                neighbors += this.grid[ny][nx];
+              }
+            }
+            if (this.grid[y][x] === 1 && (neighbors === 2 || neighbors === 3)) {
+              newGrid[y][x] = 1;
+            } else if (this.grid[y][x] === 0 && neighbors === 3) {
+              newGrid[y][x] = 1;
             }
           }
         }
-        this.grid = nextGrid;
-      }
-
-      getGrid() {
-        return this.grid;
+        this.grid = newGrid;
       }
     }
+
+    // ============================================================
+    // Pattern Library
+    // ============================================================
+    const PATTERNS = {
+      'Glider': {
+        category: 'Spaceships',
+        cells: [[0,1],[1,2],[2,0],[2,1],[2,2]],
+        width: 3, height: 3
+      },
+      'Lwss': {
+        category: 'Spaceships',
+        cells: [[0,1],[0,4],[1,0],[2,0],[3,0],[3,4],[4,0],[4,1],[4,2],[4,3]],
+        width: 5, height: 5
+      },
+      'Mwss': {
+        category: 'Spaceships',
+        cells: [[0,2],[0,5],[1,0],[2,0],[3,0],[3,5],[4,0],[4,1],[4,2],[4,3],[4,4]],
+        width: 6, height: 6
+      },
+      'Hwss': {
+        category: 'Spaceships',
+        cells: [[0,2],[0,6],[1,0],[2,0],[3,0],[3,6],[4,0],[4,1],[4,2],[4,3],[4,4],[4,5]],
+        width: 7, height: 7
+      },
+      'Blinker': {
+        category: 'Oscillators',
+        cells: [[0,1],[1,1],[2,1]],
+        width: 3, height: 3
+      },
+      'Toad': {
+        category: 'Oscillators',
+        cells: [[1,1],[1,2],[1,3],[2,0],[2,1],[2,2]],
+        width: 4, height: 4
+      },
+      'Beacon': {
+        category: 'Oscillators',
+        cells: [[0,0],[0,1],[1,0],[1,1],[2,2],[2,3],[3,2],[3,3]],
+        width: 4, height: 4
+      },
+      'Pulsar': {
+        category: 'Oscillators',
+        cells: [[0,2],[0,3],[0,4],[0,8],[0,9],[0,10],[2,0],[2,5],[2,7],[2,12],[3,0],[3,5],[3,7],[3,12],[4,0],[4,5],[4,7],[4,12],[5,2],[5,3],[5,4],[5,8],[5,9],[5,10],[7,2],[7,3],[7,4],[7,8],[7,9],[7,10],[8,0],[8,5],[8,7],[8,12],[9,0],[9,5],[9,7],[9,12],[10,0],[10,5],[10,7],[10,12],[12,2],[12,3],[12,4],[12,8],[12,9],[12,10]],
+        width: 13, height: 13
+      },
+      'Pentadecathlon': {
+        category: 'Oscillators',
+        cells: [[0,1],[1,1],[2,0],[2,2],[3,1],[4,1],[5,1],[6,1],[7,0],[7,2],[8,1],[9,1]],
+        width: 10, height: 3
+      },
+      'Block': {
+        category: 'Still Life',
+        cells: [[0,0],[0,1],[1,0],[1,1]],
+        width: 2, height: 2
+      },
+      'Beehive': {
+        category: 'Still Life',
+        cells: [[0,1],[0,2],[1,0],[1,3],[2,1],[2,2]],
+        width: 4, height: 3
+      },
+      'Loaf': {
+        category: 'Still Life',
+        cells: [[0,1],[0,2],[1,0],[1,3],[2,1],[2,3],[3,2]],
+        width: 4, height: 4
+      },
+      'Boat': {
+        category: 'Still Life',
+        cells: [[0,0],[0,1],[1,0],[1,2],[2,1]],
+        width: 3, height: 3
+      },
+      'Tub': {
+        category: 'Still Life',
+        cells: [[0,1],[1,0],[1,2],[2,1]],
+        width: 3, height: 3
+      },
+      'Diehard': {
+        category: 'Methuselahs',
+        cells: [[0,6],[1,0],[1,1],[2,1],[2,5],[2,6],[2,7]],
+        width: 8, height: 3
+      },
+      'Acorn': {
+        category: 'Methuselahs',
+        cells: [[0,1],[1,3],[2,0],[2,1],[2,4],[2,5],[2,6]],
+        width: 7, height: 3
+      },
+      'R Pentomino': {
+        category: 'Methuselahs',
+        cells: [[0,1],[0,2],[1,0],[1,1],[2,1]],
+        width: 3, height: 3
+      },
+      'Gosper Glider Gun': {
+        category: 'Guns',
+        cells: [[0,24],[1,22],[1,24],[2,12],[2,13],[2,20],[2,21],[2,34],[2,35],[3,11],[3,15],[3,20],[3,21],[3,34],[3,35],[4,0],[4,1],[4,10],[4,16],[4,20],[4,21],[5,0],[5,1],[5,10],[5,14],[5,16],[5,17],[5,22],[5,24],[6,10],[6,16],[6,24],[7,11],[7,15],[8,12],[8,13]],
+        width: 36, height: 9
+      },
+      'Simkin Glider Gun': {
+        category: 'Guns',
+        cells: [[0,0],[0,1],[1,0],[1,1],[4,4],[4,5],[5,4],[5,5],[0,14],[0,15],[1,14],[1,15],[2,14],[2,15],[3,17],[4,18],[5,18],[6,17],[6,15],[7,15],[7,13],[8,13],[9,13],[9,14],[18,22],[19,22],[18,23],[19,23]],
+        width: 24, height: 24
+      },
+      'Pentagram': {
+        category: 'Geometric',
+        cells: [[0,2],[1,0],[1,1],[1,3],[1,4],[2,2],[3,0],[3,1],[3,3],[3,4],[4,2]],
+        width: 5, height: 5
+      },
+      'Star Of David': {
+        category: 'Geometric',
+        cells: [[0,2],[0,3],[1,1],[1,4],[2,0],[2,5],[3,2],[3,3],[4,0],[4,5],[5,1],[5,4],[6,2],[6,3]],
+        width: 7, height: 7
+      },
+      'Hexagon': {
+        category: 'Geometric',
+        cells: [[0,1],[0,2],[1,0],[1,3],[2,0],[2,3],[3,1],[3,2]],
+        width: 4, height: 4
+      },
+      'Diamond': {
+        category: 'Geometric',
+        cells: [[0,2],[1,1],[1,3],[2,0],[2,4],[3,1],[3,3],[4,2]],
+        width: 5, height: 5
+      },
+      'Cross': {
+        category: 'Geometric',
+        cells: [[0,2],[1,2],[2,0],[2,1],[2,2],[2,3],[2,4],[3,2],[4,2]],
+        width: 5, height: 5
+      }
+    };
 
     // ============================================================
     // CanvasRenderer Module — 2D
@@ -299,944 +438,488 @@
       constructor({ canvas, engine, cellSize }) {
         this.canvas = canvas;
         this.engine = engine;
+        this.cellSize = cellSize || 8;
         this.ctx = canvas.getContext('2d');
-        this.zoomLevels = [10, 5, 2, 1];
-        this.zoomLevel = 0;
-        this.cellSize = this.zoomLevels[this.zoomLevel];
-        this.offsetX = Math.floor((engine.VIRTUAL_COLS - this.canvas.width / this.cellSize) / 2);
-        this.offsetY = Math.floor((engine.VIRTUAL_ROWS - this.canvas.height / this.cellSize) / 2);
+        this.scale = 1;
+        this.offsetX = 0;
+        this.offsetY = 0;
+        this.isDragging = false;
+        this.lastMouseX = 0;
+        this.lastMouseY = 0;
+        this.updateOffset();
       }
 
-      zoomIn() {
-        if (this.zoomLevel > 0) {
-          this.zoomLevel--;
-          this.cellSize = this.zoomLevels[this.zoomLevel];
-        }
-      }
-
-      zoomOut() {
-        if (this.zoomLevel < this.zoomLevels.length - 1) {
-          this.zoomLevel++;
-          this.cellSize = this.zoomLevels[this.zoomLevel];
-        }
-      }
-
-      pan(dx, dy) {
-        this.offsetX += dx;
-        this.offsetY += dy;
-      }
-
-      resetView() {
-        this.zoomLevel = 0;
-        this.cellSize = this.zoomLevels[0];
+      updateOffset() {
         this.offsetX = Math.floor((this.engine.VIRTUAL_COLS - this.canvas.width / this.cellSize) / 2);
         this.offsetY = Math.floor((this.engine.VIRTUAL_ROWS - this.canvas.height / this.cellSize) / 2);
       }
 
-      drawGrid() {
-        if (this.cellSize < 3) return;
+      resize() {
+        this.updateOffset();
+      }
+
+      render() {
+        const cs = this.cellSize * this.scale;
         const width = this.canvas.width;
         const height = this.canvas.height;
-        const cs = this.cellSize;
-        this.ctx.strokeStyle = '#333';
-        this.ctx.lineWidth = 1;
-        const startX = -(this.offsetX * cs) % cs;
-        const startY = -(this.offsetY * cs) % cs;
-        for (let x = startX; x <= width; x += cs) {
-          this.ctx.beginPath();
-          this.ctx.moveTo(x + 0.5, 0);
-          this.ctx.lineTo(x + 0.5, height);
-          this.ctx.stroke();
+        const ctx = this.ctx;
+
+        ctx.fillStyle = '#0d0d0d';
+        ctx.fillRect(0, 0, width, height);
+
+        const startCol = Math.max(0, Math.floor(-this.offsetX));
+        const startRow = Math.max(0, Math.floor(-this.offsetY));
+        const visibleCols = Math.ceil(this.canvas.width / cs);
+        const visibleRows = Math.ceil(this.canvas.height / cs);
+        const endCol = Math.min(this.engine.cols, startCol + visibleCols + 1);
+        const endRow = Math.min(this.engine.rows, startRow + visibleRows + 1);
+
+        ctx.fillStyle = '#00ff88';
+        for (let y = startRow; y < endRow; y++) {
+          for (let x = startCol; x < endCol; x++) {
+            if (this.engine.grid[y][x]) {
+              const px = Math.floor((x + this.offsetX) * cs);
+              const py = Math.floor((y + this.offsetY) * cs);
+              const size = Math.ceil(cs);
+              ctx.fillRect(px, py, size, size);
+            }
+          }
         }
-        for (let y = startY; y <= height; y += cs) {
-          this.ctx.beginPath();
-          this.ctx.moveTo(0, y + 0.5);
-          this.ctx.lineTo(width, y + 0.5);
-          this.ctx.stroke();
+
+        if (this.scale >= 2) {
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 0.5;
+          const gridStartX = Math.floor(this.offsetX * cs);
+          const gridStartY = Math.floor(this.offsetY * cs);
+          for (let x = startCol; x <= endCol; x++) {
+            const px = Math.floor((x + this.offsetX) * cs);
+            ctx.beginPath();
+            ctx.moveTo(px, 0);
+            ctx.lineTo(px, height);
+            ctx.stroke();
+          }
+          for (let y = startRow; y <= endRow; y++) {
+            const py = Math.floor((y + this.offsetY) * cs);
+            ctx.beginPath();
+            ctx.moveTo(0, py);
+            ctx.lineTo(width, py);
+            ctx.stroke();
+          }
         }
       }
 
-      drawCells() {
-        const grid = this.engine.getGrid();
-        const cs = this.cellSize;
-        this.ctx.fillStyle = '#00ff88';
-        const visibleCols = Math.ceil(this.canvas.width / cs);
-        const visibleRows = Math.ceil(this.canvas.height / cs);
-        const startCol = this.offsetX;
-        const startRow = this.offsetY;
-        const endCol = Math.min(startCol + visibleCols, grid[0].length);
-        const endRow = Math.min(startRow + visibleRows, grid.length);
-        for (let y = startRow; y < endRow; y++) {
-          for (let x = startCol; x < endCol; x++) {
-            if (grid[y][x] === 1) {
-              const screenX = (x - this.offsetX) * cs;
-              const screenY = (y - this.offsetY) * cs;
-              const padding = cs > 2 ? 1 : 0;
-              this.ctx.fillRect(
-                screenX + padding,
-                screenY + padding,
-                cs - padding * 2,
-                cs - padding * 2
-              );
-            }
+      screenToGrid(sx, sy) {
+        const cs = this.cellSize * this.scale;
+        const gx = Math.floor(sx / cs) - this.offsetX;
+        const gy = Math.floor(sy / cs) - this.offsetY;
+        return { x: gx, y: gy };
+      }
+
+      toggleCell(sx, sy) {
+        const { x, y } = this.screenToGrid(sx, sy);
+        if (x >= 0 && x < this.engine.cols && y >= 0 && y < this.engine.rows) {
+          this.engine.grid[y][x] = this.engine.grid[y][x] ? 0 : 1;
+        }
+      }
+
+      zoom(factor, centerX, centerY) {
+        const oldScale = this.scale;
+        this.scale = Math.max(0.25, Math.min(8, this.scale * factor));
+        if (this.scale !== oldScale) {
+          const cs = this.cellSize * oldScale;
+          const worldX = (centerX / cs) - this.offsetX;
+          const worldY = (centerY / cs) - this.offsetY;
+          const newCs = this.cellSize * this.scale;
+          this.offsetX = (centerX / newCs) - worldX;
+          this.offsetY = (centerY / newCs) - worldY;
+        }
+      }
+
+      resetView() {
+        this.scale = 1;
+        this.updateOffset();
+      }
+    }
+
+    // ============================================================
+    // ThreeRenderer Module — 3D Sphere
+    // ============================================================
+    class ThreeRenderer {
+      constructor({ canvas, engine }) {
+        this.canvas = canvas;
+        this.engine = engine;
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(60, canvas.width / canvas.height, 0.1, 1000);
+        this.camera.position.z = 35;
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        this.renderer.setSize(canvas.width, canvas.height);
+        this.renderer.setPixelRatio(window.devicePixelRatio);
+        this.sphereGroup = new THREE.Group();
+        this.scene.add(this.sphereGroup);
+        this.controls = new OrbitControls(this.camera, canvas);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = 0.05;
+        this.cellMeshes = [];
+        this.sphereRadius = 12;
+        this.raycaster = new THREE.Raycaster();
+        this.mouse = new THREE.Vector2();
+        this.initSphere();
+      }
+
+      initSphere() {
+        const geometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+        const aliveMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
+        const deadMaterial = new THREE.MeshBasicMaterial({ color: 0x111111 });
+        const rows = 30;
+        const cols = 60;
+        for (let row = 0; row < rows; row++) {
+          for (let col = 0; col < cols; col++) {
+            const phi = Math.PI * row / (rows - 1);
+            const theta = 2 * Math.PI * col / cols;
+            const x = this.sphereRadius * Math.sin(phi) * Math.cos(theta);
+            const y = this.sphereRadius * Math.cos(phi);
+            const z = this.sphereRadius * Math.sin(phi) * Math.sin(theta);
+            const mesh = new THREE.Mesh(geometry, deadMaterial.clone());
+            mesh.position.set(x, y, z);
+            mesh.lookAt(0, 0, 0);
+            this.sphereGroup.add(mesh);
+            this.cellMeshes.push({ mesh, row, col });
           }
+        }
+      }
+
+      updateFromEngine() {
+        const rows = 30;
+        const cols = 60;
+        const engineRows = this.engine.rows;
+        const engineCols = this.engine.cols;
+        for (const { mesh, row, col } of this.cellMeshes) {
+          const engineRow = Math.floor(row * engineRows / rows) % engineRows;
+          const engineCol = Math.floor(col * engineCols / cols) % engineCols;
+          const alive = this.engine.grid[engineRow][engineCol];
+          mesh.material.color.setHex(alive ? 0x00ff88 : 0x111111);
+          mesh.scale.setScalar(alive ? 1.2 : 0.8);
         }
       }
 
       render() {
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        this.ctx.fillStyle = '#0d0d0d';
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        this.drawGrid();
-        this.drawCells();
-      }
-    }
-
-    // ============================================================
-    // SphereLife3D Module
-    // ============================================================
-    class SphereLife3D {
-      constructor(container, engine) {
-        this.container = container;
-        this.engine = engine;
-        this.SPHERE_COLS = 200;
-        this.SPHERE_ROWS = 100;
-        this.isRunning = false;
-        this.animationId = null;
-        this.lastFrameTime = 0;
-        this.speedInterval = 100;
-
-        this.renderer3D = new THREE.WebGLRenderer({
-          canvas: document.getElementById('threeCanvas'),
-          antialias: true,
-          alpha: true
-        });
-        this.renderer3D.setSize(800, 600);
-        this.renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.renderer3D.setClearColor(0x0d0d0d, 1);
-
-        this.scene = new THREE.Scene();
-
-        this.camera = new THREE.PerspectiveCamera(45, 800 / 600, 0.1, 1000);
-        this.camera.position.set(0, 0, 3.5);
-
-        this.controls = new OrbitControls(this.camera, this.renderer3D.domElement);
-        this.controls.enableDamping = true;
-        this.controls.dampingFactor = 0.05;
-        this.controls.rotateSpeed = 0.5;
-        this.controls.enableZoom = true;
-        this.controls.minDistance = 2;
-        this.controls.maxDistance = 8;
-        this.controls.autoRotate = false;
-
-        this.sphereRadius = 1.2;
-        this.createSphere();
-        this.createStars();
-
-        this.sphereGrid = Array.from({ length: this.SPHERE_ROWS }, () => Array(this.SPHERE_COLS).fill(0));
-        this.nextSphereGrid = Array.from({ length: this.SPHERE_ROWS }, () => Array(this.SPHERE_COLS).fill(0));
-
-        this.syncFromEngine();
-        this.animate = this.animate.bind(this);
-      }
-
-      createSphere() {
-        const geometry = new THREE.SphereGeometry(this.sphereRadius, 128, 128);
-
-        const vertexShader = `
-          varying vec2 vUv;
-          varying vec3 vNormal;
-          varying vec3 vPosition;
-          void main() {
-            vUv = uv;
-            vNormal = normalize(normalMatrix * normal);
-            vPosition = (modelViewMatrix * vec4(position, 1.0)).xyz;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `;
-
-        const fragmentShader = `
-          uniform sampler2D cellTexture;
-          uniform float time;
-          varying vec2 vUv;
-          varying vec3 vNormal;
-          varying vec3 vPosition;
-
-          void main() {
-            vec4 cellColor = texture2D(cellTexture, vUv);
-            float isAlive = cellColor.r;
-
-            vec3 baseColor = vec3(0.05, 0.05, 0.08);
-            vec3 aliveColor = vec3(0.0, 1.0, 0.53);
-
-            float gridX = step(0.98, fract(vUv.x * 200.0));
-            float gridY = step(0.98, fract(vUv.y * 100.0));
-            float grid = max(gridX, gridY) * 0.15;
-
-            vec3 color = mix(baseColor, aliveColor, isAlive * 0.9);
-            color += vec3(grid * 0.3, grid * 0.3, grid * 0.3);
-
-            vec3 viewDir = normalize(-vPosition);
-            float fresnel = pow(1.0 - abs(dot(viewDir, vNormal)), 2.0);
-            color += aliveColor * fresnel * isAlive * 0.5;
-
-            float glow = isAlive * 0.3;
-            color += aliveColor * glow;
-
-            gl_FragColor = vec4(color, 1.0);
-          }
-        `;
-
-        this.cellTexture = new THREE.DataTexture(
-          new Uint8Array(this.SPHERE_COLS * this.SPHERE_ROWS * 4),
-          this.SPHERE_COLS,
-          this.SPHERE_ROWS,
-          THREE.RGBAFormat
-        );
-        this.cellTexture.needsUpdate = true;
-
-        this.material = new THREE.ShaderMaterial({
-          vertexShader,
-          fragmentShader,
-          uniforms: {
-            cellTexture: { value: this.cellTexture },
-            time: { value: 0 }
-          },
-          transparent: true
-        });
-
-        this.sphere = new THREE.Mesh(geometry, this.material);
-        this.scene.add(this.sphere);
-
-        const wireGeo = new THREE.SphereGeometry(this.sphereRadius * 1.002, 32, 32);
-        const wireMat = new THREE.MeshBasicMaterial({
-          color: 0x222222,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.15
-        });
-        this.wireframe = new THREE.Mesh(wireGeo, wireMat);
-        this.scene.add(this.wireframe);
-
-        const glowGeo = new THREE.SphereGeometry(this.sphereRadius * 0.98, 64, 64);
-        const glowMat = new THREE.MeshBasicMaterial({
-          color: 0x00ff88,
-          transparent: true,
-          opacity: 0.03,
-          side: THREE.BackSide
-        });
-        this.glowSphere = new THREE.Mesh(glowGeo, glowMat);
-        this.scene.add(this.glowSphere);
-      }
-
-      createStars() {
-        const starCount = 2000;
-        const positions = new Float32Array(starCount * 3);
-        for (let i = 0; i < starCount; i++) {
-          const r = 10 + Math.random() * 20;
-          const theta = Math.random() * Math.PI * 2;
-          const phi = Math.acos(2 * Math.random() - 1);
-          positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-          positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-          positions[i * 3 + 2] = r * Math.cos(phi);
-        }
-        const starGeo = new THREE.BufferGeometry();
-        starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        const starMat = new THREE.PointsMaterial({
-          color: 0xffffff,
-          size: 0.02,
-          transparent: true,
-          opacity: 0.6
-        });
-        this.stars = new THREE.Points(starGeo, starMat);
-        this.scene.add(this.stars);
-      }
-
-      syncFromEngine() {
-        const grid = this.engine.getGrid();
-        const scaleX = this.engine.cols / this.SPHERE_COLS;
-        const scaleY = this.engine.rows / this.SPHERE_ROWS;
-
-        for (let y = 0; y < this.SPHERE_ROWS; y++) {
-          for (let x = 0; x < this.SPHERE_COLS; x++) {
-            const srcX = Math.floor(x * scaleX);
-            const srcY = Math.floor(y * scaleY);
-            this.sphereGrid[y][x] = grid[srcY]?.[srcX] || 0;
-          }
-        }
-        this.updateTexture();
-      }
-
-      syncToEngine() {
-        const scaleX = this.engine.cols / this.SPHERE_COLS;
-        const scaleY = this.engine.rows / this.SPHERE_ROWS;
-
-        for (let y = 0; y < this.engine.rows; y++) {
-          for (let x = 0; x < this.engine.cols; x++) {
-            const sphereX = Math.floor(x / scaleX) % this.SPHERE_COLS;
-            const sphereY = Math.floor(y / scaleY) % this.SPHERE_ROWS;
-            this.engine.grid[y][x] = this.sphereGrid[sphereY]?.[sphereX] || 0;
-          }
-        }
-      }
-
-      updateTexture() {
-        const data = this.cellTexture.image.data;
-        for (let y = 0; y < this.SPHERE_ROWS; y++) {
-          for (let x = 0; x < this.SPHERE_COLS; x++) {
-            const idx = (y * this.SPHERE_COLS + x) * 4;
-            const alive = this.sphereGrid[y][x];
-            data[idx] = alive * 255;
-            data[idx + 1] = alive * 255;
-            data[idx + 2] = alive * 255;
-            data[idx + 3] = 255;
-          }
-        }
-        this.cellTexture.needsUpdate = true;
-      }
-
-      countSphereNeighbors(x, y) {
-        let count = 0;
-        const directions = [
-          [-1, -1], [-1, 0], [-1, 1],
-          [ 0, -1],          [ 0, 1],
-          [ 1, -1], [ 1, 0], [ 1, 1]
-        ];
-        for (const [dx, dy] of directions) {
-          const nx = (x + dx + this.SPHERE_COLS) % this.SPHERE_COLS;
-          const ny = (y + dy + this.SPHERE_ROWS) % this.SPHERE_ROWS;
-          count += this.sphereGrid[ny][nx];
-        }
-        return count;
-      }
-
-      nextGeneration() {
-        for (let y = 0; y < this.SPHERE_ROWS; y++) {
-          for (let x = 0; x < this.SPHERE_COLS; x++) {
-            const alive = this.sphereGrid[y][x] === 1;
-            const neighbors = this.countSphereNeighbors(x, y);
-            if (alive) {
-              this.nextSphereGrid[y][x] = (neighbors === 2 || neighbors === 3) ? 1 : 0;
-            } else {
-              this.nextSphereGrid[y][x] = (neighbors === 3) ? 1 : 0;
-            }
-          }
-        }
-        const temp = this.sphereGrid;
-        this.sphereGrid = this.nextSphereGrid;
-        this.nextSphereGrid = temp;
-        this.updateTexture();
-      }
-
-      start(speedInterval) {
-        if (this.isRunning) return;
-        this.isRunning = true;
-        this.speedInterval = speedInterval || 100;
-        this.lastFrameTime = 0;
-        this.animate();
-      }
-
-      stop() {
-        this.isRunning = false;
-        if (this.animationId) {
-          cancelAnimationFrame(this.animationId);
-          this.animationId = null;
-        }
-      }
-
-      animate(timestamp) {
-        if (!this.isRunning && !this.controls.enabled) return;
-
         this.controls.update();
-
-        if (this.stars) {
-          this.stars.rotation.y += 0.0002;
-        }
-
-        this.material.uniforms.time.value = (timestamp || 0) * 0.001;
-
-        if (this.isRunning) {
-          if (this.lastFrameTime === 0) this.lastFrameTime = timestamp;
-          const elapsed = timestamp - this.lastFrameTime;
-          if (elapsed >= this.speedInterval) {
-            this.nextGeneration();
-            this.lastFrameTime = timestamp;
-          }
-        }
-
-        this.renderer3D.render(this.scene, this.camera);
-        this.animationId = requestAnimationFrame((t) => this.animate(t));
+        this.renderer.render(this.scene, this.camera);
       }
 
-      renderOnce() {
-        this.controls.update();
-        this.renderer3D.render(this.scene, this.camera);
+      handleClick(clientX, clientY) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(this.mouse, this.camera);
+        const intersects = this.raycaster.intersectObjects(this.sphereGroup.children);
+        if (intersects.length > 0) {
+          const mesh = intersects[0].object;
+          const cellData = this.cellMeshes.find(c => c.mesh === mesh);
+          if (cellData) {
+            const rows = 30;
+            const cols = 60;
+            const engineRow = Math.floor(cellData.row * this.engine.rows / rows) % this.engine.rows;
+            const engineCol = Math.floor(cellData.col * this.engine.cols / cols) % this.engine.cols;
+            this.engine.grid[engineRow][engineCol] = this.engine.grid[engineRow][engineCol] ? 0 : 1;
+            return true;
+          }
+        }
+        return false;
       }
 
       dispose() {
-        this.stop();
+        this.renderer.dispose();
         this.controls.dispose();
-        this.renderer3D.dispose();
-        this.material.dispose();
-        this.cellTexture.dispose();
       }
     }
 
     // ============================================================
-    // PatternLibrary Module
+    // Main Application
     // ============================================================
-    class PatternLibrary {
-      static patterns = {
-        glider: {
-          coords: [[1,0],[2,1],[0,2],[1,2],[2,2]],
-          category: 'spaceship',
-          description: 'Period-4 diagonal spaceship'
-        },
-        lwss: {
-          coords: [[1,0],[4,0],[0,1],[0,2],[4,2],[0,3],[1,3],[2,3],[3,3]],
-          category: 'spaceship',
-          description: 'Lightweight Spaceship'
-        },
-        mwss: {
-          coords: [[2,0],[3,0],[4,0],[5,0],[6,0],[0,1],[1,1],[6,1],[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[0,3],[1,3],[3,3],[4,3]],
-          category: 'spaceship',
-          description: 'Middleweight Spaceship'
-        },
-        hwss: {
-          coords: [[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[0,1],[1,1],[7,1],[0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[0,3],[1,3],[3,3],[4,3],[5,3]],
-          category: 'spaceship',
-          description: 'Heavyweight Spaceship'
-        },
-        blinker: {
-          coords: [[0,0],[1,0],[2,0]],
-          category: 'oscillator',
-          description: 'Period-2 oscillator'
-        },
-        toad: {
-          coords: [[1,1],[2,1],[3,1],[0,2],[1,2],[2,2]],
-          category: 'oscillator',
-          description: 'Period-2 oscillator'
-        },
-        beacon: {
-          coords: [[0,0],[1,0],[0,1],[1,1],[2,2],[3,2],[2,3],[3,3]],
-          category: 'oscillator',
-          description: 'Period-2 oscillator'
-        },
-        pulsar: {
-          coords: [
-            [2,0],[3,0],[4,0],[8,0],[9,0],[10,0],
-            [0,2],[5,2],[7,2],[12,2],
-            [0,3],[5,3],[7,3],[12,3],
-            [0,4],[5,4],[7,4],[12,4],
-            [2,5],[3,5],[4,5],[8,5],[9,5],[10,5],
-            [2,7],[3,7],[4,7],[8,7],[9,7],[10,7],
-            [0,8],[5,8],[7,8],[12,8],
-            [0,9],[5,9],[7,9],[12,9],
-            [0,10],[5,10],[7,10],[12,10],
-            [2,12],[3,12],[4,12],[8,12],[9,12],[10,12]
-          ],
-          category: 'oscillator',
-          description: 'Period-3 oscillator'
-        },
-        pentadecathlon: {
-          coords: [
-            [1,0],[2,0],[3,0],
-            [0,1],[4,1],
-            [0,2],[4,2],
-            [1,3],[2,3],[3,3],
-            [1,4],[2,4],[3,4],
-            [1,5],[2,5],[3,5],
-            [0,6],[4,6],
-            [0,7],[4,7],
-            [1,8],[2,8],[3,8]
-          ],
-          category: 'oscillator',
-          description: 'Period-15 oscillator'
-        },
-        block: {
-          coords: [[0,0],[1,0],[0,1],[1,1]],
-          category: 'still',
-          description: 'Simplest still life'
-        },
-        beehive: {
-          coords: [[1,0],[2,0],[0,1],[3,1],[1,2],[2,2]],
-          category: 'still',
-          description: 'Still life — hexagonal'
-        },
-        loaf: {
-          coords: [[1,0],[2,0],[0,1],[3,1],[1,2],[3,2],[2,3]],
-          category: 'still',
-          description: 'Still life — loaf shape'
-        },
-        boat: {
-          coords: [[1,0],[0,1],[2,1],[1,2],[2,2]],
-          category: 'still',
-          description: 'Still life — boat shape'
-        },
-        tub: {
-          coords: [[1,0],[0,1],[2,1],[1,2]],
-          category: 'still',
-          description: 'Still life — diamond'
-        },
-        diehard: {
-          coords: [[6,0],[0,1],[1,1],[1,2],[5,2],[6,2],[7,2]],
-          category: 'methuselah',
-          description: 'Disappears after 130 generations'
-        },
-        acorn: {
-          coords: [[1,0],[3,1],[0,2],[1,2],[4,2],[5,2],[6,2]],
-          category: 'methuselah',
-          description: 'Grows for 5206 generations'
-        },
-        rPentomino: {
-          coords: [[1,0],[2,0],[0,1],[1,1],[1,2]],
-          category: 'methuselah',
-          description: 'Grows for 1103 generations'
-        },
-        gosperGliderGun: {
-          coords: [
-            [24,0],[22,1],[24,1],[12,2],[13,2],[20,2],[21,2],[34,2],[35,2],
-            [11,3],[15,3],[20,3],[21,3],[34,3],[35,3],[0,4],[1,4],[10,4],[16,4],[20,4],[21,4],
-            [0,5],[1,5],[10,5],[14,5],[16,5],[17,5],[22,5],[24,5],
-            [10,6],[16,6],[24,6],[13,7],[15,7],[22,7],[24,7],[23,8],[24,8]
-          ],
-          category: 'gun',
-          description: 'First discovered glider gun'
-        },
-        simkinGliderGun: {
-          coords: [
-            [0,0],[1,0],[0,1],[1,1],
-            [4,0],[5,0],[4,1],[5,1],
-            [2,3],[3,3],[2,4],[3,4],
-            [14,2],[15,2],[13,3],[17,3],[12,4],[18,4],[12,5],[16,5],[18,5],[19,5],[12,6],[18,6],
-            [15,7],[17,7],[18,7],
-            [16,8],
-            [24,4],[25,4],[24,5],[25,5]
-          ],
-          category: 'gun',
-          description: 'Compact glider gun'
-        },
-        pentagram: {
-          coords: [
-            [8,0],[9,0],[10,0],
-            [7,1],[11,1],
-            [6,2],[12,2],
-            [5,3],[13,3],
-            [4,4],[8,4],[9,4],[10,4],[14,4],
-            [3,5],[7,5],[11,5],[15,5],
-            [2,6],[6,6],[12,6],[16,6],
-            [3,7],[5,7],[13,7],[15,7],
-            [4,8],[14,8],
-            [5,9],[13,9],
-            [6,10],[12,10],
-            [7,11],[11,11],
-            [8,12],[9,12],[10,12]
-          ],
-          category: 'geometric',
-          description: 'Pentagram — 5-pointed star'
-        },
-        starOfDavid: {
-          coords: [
-            [9,0],[10,0],
-            [8,1],[11,1],
-            [7,2],[12,2],
-            [6,3],[13,3],
-            [5,4],[9,4],[10,4],[14,4],
-            [4,5],[8,5],[11,5],[15,5],
-            [3,6],[7,6],[12,6],[16,6],
-            [4,7],[6,7],[13,7],[15,7],
-            [5,8],[14,8],
-            [6,9],[13,9],
-            [7,10],[12,10],
-            [8,11],[11,11],
-            [9,12],[10,12]
-          ],
-          category: 'geometric',
-          description: 'Star of David'
-        },
-        hexagon: {
-          coords: [
-            [4,0],[5,0],[6,0],[7,0],[8,0],[9,0],
-            [2,1],[3,1],[10,1],[11,1],
-            [1,2],[12,2],
-            [0,3],[13,3],
-            [0,4],[13,4],
-            [1,5],[12,5],
-            [2,6],[3,6],[10,6],[11,6],
-            [4,7],[5,7],[6,7],[7,7],[8,7],[9,7]
-          ],
-          category: 'geometric',
-          description: 'Regular hexagon'
-        },
-        diamond: {
-          coords: [
-            [6,0],[7,0],
-            [5,1],[8,1],
-            [4,2],[9,2],
-            [3,3],[10,3],
-            [2,4],[11,4],
-            [3,5],[10,5],
-            [4,6],[9,6],
-            [5,7],[8,7],
-            [6,8],[7,8]
-          ],
-          category: 'geometric',
-          description: 'Diamond / rhombus'
-        },
-        cross: {
-          coords: [
-            [5,0],[6,0],[7,0],
-            [5,1],[6,1],[7,1],
-            [0,2],[1,2],[2,2],[3,2],[4,2],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[11,2],[12,2],
-            [0,3],[1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[7,3],[8,3],[9,3],[10,3],[11,3],[12,3],
-            [5,4],[6,4],[7,4],
-            [5,5],[6,5],[7,5]
-          ],
-          category: 'geometric',
-          description: 'Cross / plus sign'
-        }
-      };
-
-      static getCategories() {
-        return {
-          spaceship: 'Spaceships',
-          oscillator: 'Oscillators',
-          still: 'Still Life',
-          methuselah: 'Methuselahs',
-          gun: 'Guns',
-          geometric: 'Geometric'
-        };
-      }
-
-      static getPatternsByCategory() {
-        const result = {};
-        const cats = this.getCategories();
-        for (const key of Object.keys(cats)) {
-          result[key] = [];
-        }
-        for (const [key, data] of Object.entries(this.patterns)) {
-          if (result[data.category]) {
-            result[data.category].push({ key, ...data });
-          }
-        }
-        return result;
-      }
-
-      static getCoords(name) {
-        return this.patterns[name]?.coords || null;
-      }
-
-      static getDescription(name) {
-        return this.patterns[name]?.description || '';
-      }
-
-      static placePattern(engine, patternName, renderer) {
-        const data = this.patterns[patternName];
-        if (!data) return;
-        const coords = data.coords;
-        let maxX = 0, maxY = 0;
-        for (const [x, y] of coords) {
-          if (x > maxX) maxX = x;
-          if (y > maxY) maxY = y;
-        }
-        const width = maxX + 1;
-        const height = maxY + 1;
-        let offsetX, offsetY;
-        if (renderer) {
-          const visibleCols = Math.ceil(800 / renderer.cellSize);
-          const visibleRows = Math.ceil(600 / renderer.cellSize);
-          offsetX = renderer.offsetX + Math.floor((visibleCols - width) / 2);
-          offsetY = renderer.offsetY + Math.floor((visibleRows - height) / 2);
-        } else {
-          offsetX = Math.floor((engine.VIRTUAL_COLS - width) / 2);
-          offsetY = Math.floor((engine.VIRTUAL_ROWS - height) / 2);
-        }
-        for (let y = 0; y < engine.rows; y++) {
-          for (let x = 0; x < engine.cols; x++) {
-            engine.grid[y][x] = 0;
-          }
-        }
-        for (const [x, y] of coords) {
-          engine.setCell(offsetX + x, offsetY + y, 1);
-        }
-      }
-    }
-
-    // ============================================================
-    // App Initialization
-    // ============================================================
-    const canvas = document.getElementById('gameCanvas');
+    const gameCanvas = document.getElementById('gameCanvas');
     const threeCanvas = document.getElementById('threeCanvas');
     const playBtn = document.getElementById('playBtn');
     const pauseBtn = document.getElementById('pauseBtn');
     const stepBtn = document.getElementById('stepBtn');
     const resetBtn = document.getElementById('resetBtn');
-    const speedSelect = document.getElementById('speedSelect');
-    const patternSelect = document.getElementById('patternSelect');
     const clearBtn = document.getElementById('clearBtn');
-    const zoomInBtn = document.getElementById('zoomIn');
+    const patternSelect = document.getElementById('patternSelect');
+    const speedSelect = document.getElementById('speedSelect');
+    const sphereBtn = document.getElementById('sphereBtn');
+    const patternInfo = document.getElementById('patternInfo');
+    const sphereHint = document.getElementById('sphereHint');
     const zoomOutBtn = document.getElementById('zoomOut');
+    const zoomInBtn = document.getElementById('zoomIn');
     const resetViewBtn = document.getElementById('resetView');
     const scaleIndicator = document.getElementById('scaleIndicator');
-    const patternInfo = document.getElementById('patternInfo');
-    const sphereBtn = document.getElementById('sphereBtn');
-    const sphereHint = document.getElementById('sphereHint');
 
-    let engine = new GameEngine({ cols: 800, rows: 600 });
-    const renderer = new CanvasRenderer({ canvas, engine, cellSize: 10 });
-
-    let isRunning = false;
+    const engine = new GameEngine({ cols: 200, rows: 150 });
+    const canvasRenderer = new CanvasRenderer({ canvas: gameCanvas, engine, cellSize: 4 });
+    let threeRenderer = null;
+    let isPlaying = false;
     let animationId = null;
-    let lastFrameTime = 0;
+    let lastStepTime = 0;
+    let speedMultiplier = 1;
 
-    const speedMap = { slow: 200, normal: 100, fast: 50 };
-    let currentSpeed = 'normal';
-    let speedInterval = speedMap[currentSpeed];
-
-    // Populate pattern dropdown
-    const byCat = PatternLibrary.getPatternsByCategory();
-    const cats = PatternLibrary.getCategories();
-    for (const [catKey, catName] of Object.entries(cats)) {
+    // Populate pattern select
+    const categories = {};
+    for (const [name, pattern] of Object.entries(PATTERNS)) {
+      if (!categories[pattern.category]) categories[pattern.category] = [];
+      categories[pattern.category].push(name);
+    }
+    for (const [category, names] of Object.entries(categories)) {
       const optgroup = document.createElement('optgroup');
-      optgroup.label = catName;
-      const patterns = byCat[catKey];
-      for (const p of patterns) {
-        const opt = document.createElement('option');
-        opt.value = p.key;
-        const displayName = p.key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-        opt.textContent = displayName;
-        optgroup.appendChild(opt);
+      optgroup.label = category;
+      for (const name of names) {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        optgroup.appendChild(option);
       }
       patternSelect.appendChild(optgroup);
     }
 
-    renderer.render();
-    playBtn.disabled = false;
-    pauseBtn.disabled = true;
-    canvas.style.cursor = 'crosshair';
-
-    let sphere3D = null;
-    let isSphereMode = false;
-
-    function startSimulation() {
-      if (isRunning) return;
-      isRunning = true;
-      lastFrameTime = 0;
-      playBtn.disabled = true;
-      pauseBtn.disabled = false;
-      canvas.style.cursor = 'default';
-      if (isSphereMode && sphere3D) {
-        sphere3D.start(speedInterval);
-      } else {
-        animationId = requestAnimationFrame(gameLoop);
+    function placePattern(patternName, centerX, centerY) {
+      const pattern = PATTERNS[patternName];
+      if (!pattern) return;
+      const startX = Math.floor(centerX - pattern.width / 2);
+      const startY = Math.floor(centerY - pattern.height / 2);
+      for (const [py, px] of pattern.cells) {
+        const x = (startX + px + engine.cols) % engine.cols;
+        const y = (startY + py + engine.rows) % engine.rows;
+        engine.grid[y][x] = 1;
       }
-    }
-
-    function stopSimulation() {
-      isRunning = false;
-      if (animationId !== null) {
-        cancelAnimationFrame(animationId);
-        animationId = null;
-      }
-      if (sphere3D) {
-        sphere3D.stop();
-      }
-      playBtn.disabled = false;
-      pauseBtn.disabled = true;
-      canvas.style.cursor = 'crosshair';
-    }
-
-    function gameLoop(timestamp) {
-      if (!isRunning) return;
-      if (lastFrameTime === 0) lastFrameTime = timestamp;
-      const elapsed = timestamp - lastFrameTime;
-      if (elapsed >= speedInterval) {
-        engine.nextGeneration();
-        renderer.render();
-        lastFrameTime = timestamp;
-      }
-      animationId = requestAnimationFrame(gameLoop);
-    }
-
-    function resetGrid() {
-      stopSimulation();
-      engine = new GameEngine({ cols: 800, rows: 600 });
-      renderer.engine = engine;
-      if (sphere3D) {
-        sphere3D.engine = engine;
-        sphere3D.syncFromEngine();
-      }
-      renderer.render();
-      patternSelect.value = '';
-      patternInfo.textContent = '';
-    }
-
-    function clearGrid() {
-      stopSimulation();
-      for (let y = 0; y < engine.VIRTUAL_ROWS; y++) {
-        for (let x = 0; x < engine.VIRTUAL_COLS; x++) {
-          engine.grid[y][x] = 0;
-        }
-      }
-      if (sphere3D) sphere3D.syncFromEngine();
-      renderer.render();
     }
 
     function updateScaleIndicator() {
-      const zoomPercent = Math.round((10 / renderer.cellSize) * 100);
-      scaleIndicator.textContent = zoomPercent + '%';
+      scaleIndicator.textContent = Math.round(canvasRenderer.scale * 100) + '%';
     }
 
-    playBtn.addEventListener('click', startSimulation);
-    pauseBtn.addEventListener('click', stopSimulation);
-    stepBtn.addEventListener('click', () => {
-      stopSimulation();
-      if (isSphereMode && sphere3D) {
-        sphere3D.nextGeneration();
-        sphere3D.renderOnce();
+    function render() {
+      if (threeRenderer) {
+        threeRenderer.updateFromEngine();
+        threeRenderer.render();
       } else {
-        engine.nextGeneration();
-        renderer.render();
+        canvasRenderer.render();
       }
-    });
-    resetBtn.addEventListener('click', resetGrid);
-    clearBtn.addEventListener('click', clearGrid);
+    }
 
-    zoomInBtn.addEventListener('click', () => {
-      if (isSphereMode) return;
-      renderer.zoomIn();
-      renderer.render();
-      updateScaleIndicator();
-    });
+    function step() {
+      engine.step();
+      render();
+    }
 
-    zoomOutBtn.addEventListener('click', () => {
-      if (isSphereMode) return;
-      renderer.zoomOut();
-      renderer.render();
-      updateScaleIndicator();
-    });
+    function playLoop(timestamp) {
+      if (!isPlaying) return;
+      const interval = 1000 / (speedMultiplier * 10);
+      if (timestamp - lastStepTime >= interval) {
+        engine.step();
+        render();
+        lastStepTime = timestamp;
+      }
+      animationId = requestAnimationFrame(playLoop);
+    }
 
-    resetViewBtn.addEventListener('click', () => {
-      if (isSphereMode) return;
-      renderer.resetView();
-      renderer.render();
-      updateScaleIndicator();
+    function start() {
+      if (isPlaying) return;
+      isPlaying = true;
+      playBtn.disabled = true;
+      pauseBtn.disabled = false;
+      lastStepTime = performance.now();
+      animationId = requestAnimationFrame(playLoop);
+    }
+
+    function stop() {
+      isPlaying = false;
+      playBtn.disabled = false;
+      pauseBtn.disabled = true;
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+    }
+
+    // Event Listeners
+    playBtn.addEventListener('click', start);
+    pauseBtn.addEventListener('click', stop);
+    stepBtn.addEventListener('click', () => { step(); });
+    resetBtn.addEventListener('click', () => {
+      stop();
+      engine.randomize();
+      render();
+    });
+    clearBtn.addEventListener('click', () => {
+      stop();
+      engine.clear();
+      render();
     });
 
     patternSelect.addEventListener('change', (e) => {
-      const key = e.target.value;
-      if (!key) {
-        patternInfo.textContent = '';
-        return;
+      const name = e.target.value;
+      if (!name) return;
+      const pattern = PATTERNS[name];
+      if (pattern) {
+        stop();
+        engine.clear();
+        placePattern(name, Math.floor(engine.cols / 2), Math.floor(engine.rows / 2));
+        render();
+        patternInfo.textContent = `${name} — ${pattern.category}`;
       }
-      stopSimulation();
-      PatternLibrary.placePattern(engine, key, renderer);
-      if (sphere3D) sphere3D.syncFromEngine();
-      renderer.render();
-      const desc = PatternLibrary.getDescription(key);
-      patternInfo.textContent = desc;
     });
 
     speedSelect.addEventListener('change', (e) => {
-      currentSpeed = e.target.value;
-      speedInterval = speedMap[currentSpeed];
-      if (sphere3D) sphere3D.speedInterval = speedInterval;
+      const val = e.target.value;
+      if (val === 'slow') speedMultiplier = 0.5;
+      else if (val === 'normal') speedMultiplier = 1;
+      else if (val === 'fast') speedMultiplier = 2;
     });
 
-    canvas.addEventListener('click', (event) => {
-      if (isRunning || isSphereMode) return;
-      const rect = canvas.getBoundingClientRect();
-      const x = Math.floor((event.clientX - rect.left) / renderer.cellSize) + renderer.offsetX;
-      const y = Math.floor((event.clientY - rect.top) / renderer.cellSize) + renderer.offsetY;
-      if (x >= 0 && x < engine.cols && y >= 0 && y < engine.rows) {
-        const currentState = engine.grid[y][x];
-        engine.setCell(x, y, currentState === 0 ? 1 : 0);
-        renderer.render();
+    // Zoom controls
+    zoomOutBtn.addEventListener('click', () => {
+      canvasRenderer.zoom(0.8, gameCanvas.width / 2, gameCanvas.height / 2);
+      updateScaleIndicator();
+      render();
+    });
+    zoomInBtn.addEventListener('click', () => {
+      canvasRenderer.zoom(1.25, gameCanvas.width / 2, gameCanvas.height / 2);
+      updateScaleIndicator();
+      render();
+    });
+    resetViewBtn.addEventListener('click', () => {
+      canvasRenderer.resetView();
+      updateScaleIndicator();
+      render();
+    });
+
+    // Canvas mouse interactions
+    gameCanvas.addEventListener('mousedown', (e) => {
+      const rect = gameCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (e.button === 0 && !e.shiftKey) {
+        canvasRenderer.toggleCell(x, y);
+        render();
+      } else if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
+        canvasRenderer.isDragging = true;
+        canvasRenderer.lastMouseX = e.clientX;
+        canvasRenderer.lastMouseY = e.clientY;
       }
+    });
+
+    gameCanvas.addEventListener('mousemove', (e) => {
+      if (canvasRenderer.isDragging) {
+        const dx = e.clientX - canvasRenderer.lastMouseX;
+        const dy = e.clientY - canvasRenderer.lastMouseY;
+        canvasRenderer.offsetX += dx / (canvasRenderer.cellSize * canvasRenderer.scale);
+        canvasRenderer.offsetY += dy / (canvasRenderer.cellSize * canvasRenderer.scale);
+        canvasRenderer.lastMouseX = e.clientX;
+        canvasRenderer.lastMouseY = e.clientY;
+        render();
+      }
+    });
+
+    gameCanvas.addEventListener('mouseup', () => {
+      canvasRenderer.isDragging = false;
+    });
+
+    gameCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = gameCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.25 : 0.8;
+      canvasRenderer.zoom(factor, x, y);
+      updateScaleIndicator();
+      render();
     });
 
     // 3D Sphere toggle
     sphereBtn.addEventListener('click', () => {
-      isSphereMode = !isSphereMode;
-      if (isSphereMode) {
-        sphereBtn.textContent = '2D Grid';
-        sphereBtn.classList.add('active');
-        canvas.classList.add('hidden');
-        threeCanvas.classList.add('active');
-        sphereHint.style.display = 'block';
-        patternInfo.textContent = '3D Sphere Mode — Game of Life mapped to sphere surface';
-
-        if (!sphere3D) {
-          sphere3D = new SphereLife3D(document.getElementById('canvasContainer'), engine);
-        } else {
-          sphere3D.syncFromEngine();
-        }
-
-        sphere3D.isRunning = false;
-        sphere3D.animate();
-
-        if (isRunning) {
-          sphere3D.start(speedInterval);
-        }
-      } else {
+      if (threeRenderer) {
+        // Switch back to 2D
+        threeRenderer.dispose();
+        threeRenderer = null;
+        threeCanvas.classList.remove('active');
+        gameCanvas.classList.remove('hidden');
         sphereBtn.textContent = '3D Sphere';
         sphereBtn.classList.remove('active');
-        canvas.classList.remove('hidden');
-        threeCanvas.classList.remove('active');
         sphereHint.style.display = 'none';
-        patternInfo.textContent = 'Back to 2D mode';
+        render();
+      } else {
+        // Switch to 3D
+        stop();
+        threeRenderer = new ThreeRenderer({ canvas: threeCanvas, engine });
+        threeCanvas.classList.add('active');
+        gameCanvas.classList.add('hidden');
+        sphereBtn.textContent = '2D Grid';
+        sphereBtn.classList.add('active');
+        sphereHint.style.display = 'block';
+        render();
+      }
+    });
 
-        if (sphere3D) {
-          sphere3D.stop();
-          sphere3D.syncToEngine();
-        }
-
-        renderer.render();
-
-        if (isRunning) {
-          animationId = requestAnimationFrame(gameLoop);
+    // ThreeCanvas mouse interactions
+    threeCanvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && threeRenderer) {
+        const rect = threeCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        if (threeRenderer.handleClick(e.clientX, e.clientY)) {
+          render();
         }
       }
     });
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
-      if (e.key === '+' || e.key === '=' || e.code === 'Equal') {
-        e.preventDefault();
-        if (!isSphereMode) zoomInBtn.click();
-      }
-      if (e.key === '-' || e.key === 'Minus' || e.code === 'Minus') {
-        e.preventDefault();
-        if (!isSphereMode) zoomOutBtn.click();
-      }
-      if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        if (!isSphereMode) resetViewBtn.click();
-      }
-      if (!isSphereMode) {
-        const panStep = Math.max(1, Math.floor(20 / renderer.cellSize));
-        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      if (e.target.tagName === 'SELECT') return;
+      switch (e.key) {
+        case ' ':
           e.preventDefault();
-          renderer.pan(-panStep, 0);
-          renderer.render();
-        }
-        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-          e.preventDefault();
-          renderer.pan(panStep, 0);
-          renderer.render();
-        }
-        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-          e.preventDefault();
-          renderer.pan(0, -panStep);
-          renderer.render();
-        }
-        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-          e.preventDefault();
-          renderer.pan(0, panStep);
-          renderer.render();
-        }
+          isPlaying ? stop() : start();
+          break;
+        case 's':
+        case 'S':
+          step();
+          break;
+        case 'r':
+        case 'R':
+          if (e.shiftKey) {
+            canvasRenderer.resetView();
+            updateScaleIndicator();
+            render();
+          } else {
+            stop();
+            engine.randomize();
+            render();
+          }
+          break;
+        case 'c':
+        case 'C':
+          stop();
+          engine.clear();
+          render();
+          break;
+        case '-':
+        case '_':
+          canvasRenderer.zoom(0.8, gameCanvas.width / 2, gameCanvas.height / 2);
+          updateScaleIndicator();
+          render();
+          break;
+        case '=':
+        case '+':
+          canvasRenderer.zoom(1.25, gameCanvas.width / 2, gameCanvas.height / 2);
+          updateScaleIndicator();
+          render();
+          break;
       }
     });
+
+    // Initialize
+    engine.randomize();
+    render();
+
   </script>
 </body>
 </html>
